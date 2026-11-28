@@ -1,5 +1,5 @@
 import path from "node:path"
-import { test, expect } from "./fixtures"
+import { expect, test } from "./fixtures"
 
 test("import ZIP → new process-free experiment → results → reload → download → append", async ({
   authedPage: page,
@@ -12,35 +12,49 @@ test("import ZIP → new process-free experiment → results → reload → down
   await expect(page).toHaveURL(/experiments/, { timeout: 20_000 })
 
   // Open Import Data.
-  await page.getByRole("button", { name: "Import Data" }).click()
+  await page.getByRole("button", { name: "Import Data" }).first().click()
   await expect(page.getByRole("heading", { name: "Import Data" })).toBeVisible({
     timeout: 10_000,
   })
 
-  // Select the ZIP through the dropzone's hidden file input.
+  // Select the ZIP through the dropzone's hidden file input (wizard Step 1).
   const zip = path.resolve(
     "..",
     "workbench",
     "zip-explorer-fixtures",
     "valid_perovskite.zip",
   )
-  await page.locator('.mantine-Dropzone-root input[type="file"]').setInputFiles(zip)
+  await page
+    .locator('.mantine-Dropzone-root input[type="file"]')
+    .setInputFiles(zip)
 
-  // Preview appears.
+  // Wizard Step 2 (Explore) appears.
+  await expect(
+    page.getByRole("button", { name: "Select all", exact: true }),
+  ).toBeVisible({ timeout: 20_000 })
+  await page.getByRole("button", { name: "Continue" }).click()
+
+  // Wizard Step 3 (Organize): create a NEW experiment (no process).
   await expect(page.getByText("Import destination")).toBeVisible({
-    timeout: 20_000,
+    timeout: 10_000,
   })
-
-  // Create a NEW experiment (no process).
   await page.getByText("New experiment", { exact: true }).click()
   const name = `Smoke Import ${Date.now()}`
   await page.getByPlaceholder("Imported Experiment").fill(name)
-  await page.getByRole("button", { name: "Create & import" }).click()
+  await page.getByRole("button", { name: "Continue" }).click()
+
+  // Wizard Step 4 (Review): import.
+  await expect(page.getByText(/new experiment/).first()).toBeVisible({
+    timeout: 10_000,
+  })
+  await page.getByRole("button", { name: "Create experiment & import" }).click()
 
   // Lands on Results with the imported experiment selected.
   await expect(page).toHaveURL(/results/, { timeout: 30_000 })
   await page.getByText("Original Files", { exact: true }).click()
-  await expect(page.getByText("Original files")).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByText("Original files")).toBeVisible({
+    timeout: 20_000,
+  })
 
   // The experiment name appears in the breadcrumb/header.
   await expect(page.getByText(name).first()).toBeVisible({ timeout: 15_000 })
@@ -48,13 +62,12 @@ test("import ZIP → new process-free experiment → results → reload → down
   // Reload: measurements and original files survive.
   await page.reload()
   await expect(page).not.toHaveURL(/login/, { timeout: 20_000 })
-  // Re-select the imported experiment in the Results list (selection is not
-  // persisted across reload). The sidebar is collapsed by default; expand it
-  // to see experiment names.
   await page.getByRole("button", { name: "Expand sidebar" }).click()
   await page.getByText(name, { exact: true }).first().click()
   await page.getByText("Original Files", { exact: true }).click()
-  await expect(page.getByText("Original files")).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByText("Original files")).toBeVisible({
+    timeout: 20_000,
+  })
 
   // Retrieve (download) an original file.
   const downloadPromise = page.waitForEvent("download", { timeout: 20_000 })
@@ -68,16 +81,24 @@ test("import ZIP → new process-free experiment → results → reload → down
   // Append additional measurements to the SAME experiment.
   await page.getByRole("button", { name: "Experiments" }).click()
   await expect(page).toHaveURL(/experiments/, { timeout: 20_000 })
-  await page.getByRole("button", { name: "Import Data" }).click()
-  await page.locator('.mantine-Dropzone-root input[type="file"]').setInputFiles(zip)
+  await page.getByRole("button", { name: "Import Data" }).first().click()
+  await page
+    .locator('.mantine-Dropzone-root input[type="file"]')
+    .setInputFiles(zip)
+  await expect(
+    page.getByRole("button", { name: "Select all", exact: true }),
+  ).toBeVisible({ timeout: 20_000 })
+  await page.getByRole("button", { name: "Continue" }).click()
+  // Existing experiment mode is the default; select the one just created by
+  // typing its name into the searchable Select and confirming.
   await expect(page.getByText("Import destination")).toBeVisible({
-    timeout: 20_000,
+    timeout: 10_000,
   })
-  // Existing experiment mode is the default; select the one just created.
-  await page.getByText("Existing experiment", { exact: true }).click()
   await page.getByPlaceholder("Choose an experiment…").click()
-  await page.getByRole("option", { name }).click()
-  await page.getByRole("button", { name: "Import measurements" }).click()
+  await page.keyboard.type(name)
+  await page.keyboard.press("Enter")
+  await page.getByRole("button", { name: "Continue" }).click()
+  await page.getByRole("button", { name: "Append measurements" }).click()
   // Re-importing the same fixture triggers the duplicate-confirmation dialog.
   await page.getByRole("button", { name: "Append anyway" }).click()
 

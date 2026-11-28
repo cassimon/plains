@@ -35,6 +35,7 @@ import {
 import { useNavigate as useRouterNavigate } from "@tanstack/react-router"
 import * as React from "react"
 import { useCallback, useRef, useState } from "react"
+import { SectionLabel } from "@/components/SectionLabel"
 import { autoResolveCollection } from "@/lib/autoResolveCollection"
 import { filesFromDataTransfer } from "@/lib/dropFiles"
 import { homeCollectionForEntity } from "@/lib/entityReveal"
@@ -70,9 +71,8 @@ import {
   recognizeGroupNames,
 } from "@/lib/uploadFlow"
 import { useStartOrAddUpload } from "@/lib/useStartOrAddUpload"
-import type { CollectionConfirmParams } from "../components/SelectCollectionModal"
-import { SectionLabel } from "@/components/SectionLabel"
 import { ImportDataModal } from "../components/ImportDataModal"
+import type { CollectionConfirmParams } from "../components/SelectCollectionModal"
 import {
   type CanvasCollectionElement,
   type Experiment,
@@ -2819,7 +2819,8 @@ export default function ExperimentsPage() {
   const selectedProcess =
     selectedExperiment &&
     processes.find((p) => p.id === selectedExperiment.processId)
-  const hasImportedResults = !!selectedExperiment &&
+  const hasImportedResults =
+    !!selectedExperiment &&
     results.some(
       (r) => r.experimentId === selectedExperiment.id && isImportedResult(r),
     )
@@ -3529,30 +3530,52 @@ export default function ExperimentsPage() {
             {processes.length === 0 ? (
               <>
                 <Text size="lg" fw={500} c="dimmed">
-                  No processes yet
+                  No experiments yet
                 </Text>
-                <Text size="sm" c="dimmed" maw={420} ta="center">
-                  Experiments follow a recipe (process). Create a process first,
-                  then start an experiment from it.
+                <Text size="sm" c="dimmed" maw={460} ta="center">
+                  Import existing measurement data directly, or design a
+                  fabrication process to generate experiments from.
                 </Text>
-                <Button
-                  leftSection={<IconPlus size={16} />}
-                  onClick={() => void navigate({ to: "/processes" })}
-                >
-                  Create Process
-                </Button>
+                <Group gap="sm" justify="center">
+                  <Button
+                    variant="light"
+                    leftSection={<IconFileImport size={16} />}
+                    onClick={() => setImportModalOpen(true)}
+                  >
+                    Import Data
+                  </Button>
+                  <Button
+                    leftSection={<IconPlus size={16} />}
+                    onClick={() => void navigate({ to: "/processes" })}
+                  >
+                    Create Process
+                  </Button>
+                </Group>
               </>
             ) : (
               <>
                 <Text size="lg" fw={500} c="dimmed">
                   Select or create an experiment to get started
                 </Text>
-                <Button
-                  leftSection={<IconPlus size={16} />}
-                  onClick={() => setCreateRecipeModalOpen(true)}
-                >
-                  New Experiment
-                </Button>
+                <Text size="sm" c="dimmed" maw={460} ta="center">
+                  Start an experiment from a process, or import existing
+                  measurement data.
+                </Text>
+                <Group gap="sm" justify="center">
+                  <Button
+                    leftSection={<IconPlus size={16} />}
+                    onClick={() => setCreateRecipeModalOpen(true)}
+                  >
+                    New Experiment
+                  </Button>
+                  <Button
+                    variant="light"
+                    leftSection={<IconFileImport size={16} />}
+                    onClick={() => setImportModalOpen(true)}
+                  >
+                    Import Data
+                  </Button>
+                </Group>
               </>
             )}
           </Stack>
@@ -3569,7 +3592,8 @@ export default function ExperimentsPage() {
               color="blue"
             >
               This experiment was created from imported measurements and has no
-              fabrication recipe. Open Results to view the imported measurements.
+              fabrication recipe. Open Results to view the imported
+              measurements.
             </Alert>
             <Button
               variant="light"

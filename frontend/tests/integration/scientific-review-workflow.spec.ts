@@ -1,5 +1,5 @@
 import path from "node:path"
-import { test, expect } from "./fixtures"
+import { expect, test } from "./fixtures"
 
 // Self-contained synthetic JV dataset (LabFlow-style import fixture).
 const FIXTURE = path.resolve(
@@ -19,20 +19,27 @@ test("scientific review correction persists across reload", async ({
   await expect(authedPage).toHaveURL(/experiments/, { timeout: 20_000 })
 
   // Import fixture into a new experiment.
-  await authedPage.getByRole("button", { name: "Import Data" }).click()
+  await authedPage.getByRole("button", { name: "Import Data" }).first().click()
   await expect(
     authedPage.getByRole("heading", { name: "Import Data" }),
   ).toBeVisible()
   await authedPage
     .locator('.mantine-Dropzone-root input[type="file"]')
     .setInputFiles(FIXTURE)
+  await expect(
+    authedPage.getByRole("button", { name: "Select all", exact: true }),
+  ).toBeVisible({ timeout: 30_000 })
+  await authedPage.getByRole("button", { name: "Continue" }).click()
   await expect(authedPage.getByText("Import destination")).toBeVisible({
-    timeout: 30_000,
+    timeout: 10_000,
   })
   await authedPage.getByText("New experiment", { exact: true }).click()
   const name = `Scientific Review ${Date.now()}`
   await authedPage.getByPlaceholder("Imported Experiment").fill(name)
-  await authedPage.getByRole("button", { name: "Create & import" }).click()
+  await authedPage.getByRole("button", { name: "Continue" }).click()
+  await authedPage
+    .getByRole("button", { name: "Create experiment & import" })
+    .click()
 
   await expect(authedPage).toHaveURL(/results/, { timeout: 30_000 })
   await expect(
@@ -50,7 +57,10 @@ test("scientific review correction persists across reload", async ({
   await expect(
     authedPage.getByText("Scientific review", { exact: true }),
   ).toBeVisible({ timeout: 15_000 })
-  await authedPage.getByText(/ADDITIVE-1A \(FW\)/).first().click()
+  await authedPage
+    .getByText(/ADDITIVE-1A \(FW\)/)
+    .first()
+    .click()
   await authedPage.getByRole("button", { name: "Scale" }).first().click()
   await authedPage.getByLabel("Factor").fill("0.5")
   await authedPage.getByLabel("Reason").fill("unit conversion")

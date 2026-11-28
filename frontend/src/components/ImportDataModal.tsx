@@ -1,43 +1,26 @@
-import {
-  Accordion,
-  Alert,
-  Badge,
-  Button,
-  Code,
-  Divider,
-  Group,
-  List,
-  Modal,
-  ScrollArea,
-  SegmentedControl,
-  Select,
-  Stack,
-  Text,
-  TextInput,
-  Tooltip,
-} from "@mantine/core"
-import { Dropzone, MIME_TYPES } from "@mantine/dropzone"
+import { Box, Button, Group, Modal, Stepper, Text } from "@mantine/core"
 import { modals } from "@mantine/modals"
 import { notifications } from "@mantine/notifications"
-import {
-  IconCheck,
-  IconFile,
-  IconFolder,
-  IconInfoCircle,
-  IconUpload,
-} from "@tabler/icons-react"
+import { IconArrowLeft, IconArrowRight, IconCheck } from "@tabler/icons-react"
 import { useNavigate } from "@tanstack/react-router"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { flushSync } from "react-dom"
+import {
+  type GroupingMode,
+  measurementKey,
+  type ProposedGroup,
+  proposeGroups,
+} from "@/lib/importGrouping"
+import { allFilePaths, buildTree } from "@/lib/importTree"
 import {
   importMeasurementSources,
   type ParseResult,
   parseMeasurementFilesPreview,
+  type ServerMeasurement,
   serverMeasurementToFile,
 } from "@/lib/parseMeasurements"
 import {
   type DeviceGroup,
-  type ExperimentResults,
   type MeasurementFile,
   newExperimentResults,
   newImportedExperiment,
@@ -45,7 +28,10 @@ import {
 } from "@/store/AppContext"
 import { reconcileGroupIds } from "@/store/resultLifecycle"
 import { syncResultRefsForExperiment } from "@/store/resultRefs"
-import { SectionLabel } from "./SectionLabel"
+import { StepExplore } from "./import/StepExplore"
+import { StepLoad } from "./import/StepLoad"
+import { StepOrganize } from "./import/StepOrganize"
+import { StepReview } from "./import/StepReview"
 
 type FileWithPath = File & { webkitRelativePath?: string }
 
@@ -53,27 +39,11 @@ function relativePaths(files: File[]): string[] {
   return files.map((f) => (f as FileWithPath).webkitRelativePath || f.name)
 }
 
-/** Group imported files into unassigned candidate device groups (never a
- *  confirmed substrate/device identity). */
-function buildCandidateGroups(files: MeasurementFile[]): DeviceGroup[] {
-  const map = new Map<string, DeviceGroup>()
-  for (const f of files) {
-    const key = f.substrateGroup || f.deviceName || f.fileName
-    let g = map.get(key)
-    if (!g) {
-      g = {
-        id: crypto.randomUUID(),
-        deviceName: key,
-        files: [],
-        assignedSubstrateId: null,
-      }
-      map.set(key, g)
-    }
-    g.files.push(f)
-  }
-  return Array.from(map.values())
-}
-
+/**
+ * Guided scientific import — a four-step wizard over the existing preview and
+ * persistence mechanisms. Selections and groupings are ordinary local state;
+ * nothing is persisted until the final confirmation.
+ */
 export function ImportDataModal({
   opened,
   onClose,
@@ -95,11 +65,20 @@ export function ImportDataModal({
     updateLastSelected,
     lastSelectedByKind,
   } = useAppContext()
+
+  const [step, setStep] = useState(0)
   const [files, setFiles] = useState<File[]>([])
   const [paths, setPaths] = useState<string[]>([])
   const [parseResult, setParseResult] = useState<ParseResult | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [selectedPaths, setSelectedPaths] = useState<Set<string>>(new Set())
+  const [groupingMode, setGroupingMode] = useState<GroupingMode>("device")
+  const [groups, setGroups] = useState<ProposedGroup[]>([])
+  const [assignment, setAssignment] = useState<Map<string, string | null>>(
+    new Map(),
+  )
+  const [hasManualEdits, setHasManualEdits] = useState(false)
   const [destinationMode, setDestinationMode] = useState<"existing" | "new">(
     "existing",
   )
@@ -110,18 +89,41 @@ export function ImportDataModal({
   const importIdRef = useRef<string | null>(null)
   const createdExperimentIdRef = useRef<string | null>(null)
 
-  // Preselect the current experiment as the import destination when opened
-  // (e.g. via the Results "Add Data" action).
+  // Preselect the current experiment when opened (e.g. via Results "Add Data");
+  // otherwise default to a new experiment when none exist yet.
   useEffect(() => {
     if (!opened) return
     const last = lastSelectedByKind.experiment
     if (last && experiments.some((e) => e.id === last)) {
       setDestinationMode("existing")
       setDestinationId(last)
+    } else if (experiments.length === 0) {
+      setDestinationMode("new")
+      setDestinationId(null)
     }
   }, [opened, lastSelectedByKind.experiment, experiments])
-  const fileInputRef = useRef<HTMLInputElement>(null)
-  const dirInputRef = useRef<HTMLInputElement>(null)
+
+  const reset = () => {
+    setStep(0)
+    setFiles([])
+    setPaths([])
+    setParseResult(null)
+    setError(null)
+    setSelectedPaths(new Set())
+    setGroupingMode("device")
+    setGroups([])
+    setAssignment(new Map())
+    setHasManualEdits(false)
+    setDestinationId(null)
+    setNewExperimentName("")
+    importIdRef.current = null
+    createdExperimentIdRef.current = null
+  }
+
+  const handleClose = () => {
+    if (!importing) reset()
+    onClose()
+  }
 
   const runPreview = async (nextFiles: File[]) => {
     if (nextFiles.length === 0) return
@@ -130,9 +132,6 @@ export function ImportDataModal({
     setPaths(relativePaths(nextFiles))
     setParseResult(null)
     setError(null)
-    setDestinationId(null)
-    importIdRef.current = null
-    createdExperimentIdRef.current = null
     setLoading(true)
     try {
       const result = await parseMeasurementFilesPreview(
@@ -141,6 +140,10 @@ export function ImportDataModal({
       )
       if (requestId !== previewRequestIdRef.current) return
       setParseResult(result)
+      // Default selection: every original file in the archive.
+      const all = allFilePaths(buildTree(result.inventory))
+      setSelectedPaths(new Set(all))
+      setStep(1)
     } catch (err) {
       if (requestId !== previewRequestIdRef.current) return
       setError(err instanceof Error ? err.message : String(err))
@@ -149,21 +152,111 @@ export function ImportDataModal({
     }
   }
 
-  const measurements = parseResult?.measurements ?? []
-  const fwCount = measurements.filter((m) => m.direction === "FW").length
-  const rvCount = measurements.filter((m) => m.direction === "RV").length
-  const inSummary = measurements.filter((m) => m.in_summary === true).length
-  const additional = measurements.filter((m) => m.in_summary === false).length
-  const unknownCoverage = measurements.filter(
-    (m) => m.in_summary == null,
-  ).length
-  const candidateGroups = Array.from(
-    new Set(measurements.map((m) => m.substrate_group).filter(Boolean)),
+  const selectedMeasurements = useMemo(
+    () =>
+      (parseResult?.measurements ?? []).filter((m) =>
+        selectedPaths.has(m.source),
+      ),
+    [parseResult, selectedPaths],
   )
-  const hasMeasurements = measurements.length > 0
-  const inventory = parseResult?.inventory ?? []
-  const otherFiles = parseResult?.other_files ?? []
-  const skipped = parseResult?.skipped ?? []
+
+  const destination =
+    destinationMode === "existing"
+      ? (experiments.find((e) => e.id === destinationId) ?? null)
+      : null
+  const destinationSubstrates = destination?.substrates ?? []
+
+  const doPropose = (mode: GroupingMode) => {
+    const { groups: nextGroups, assignment: nextAssignment } = proposeGroups(
+      selectedMeasurements,
+      mode,
+    )
+    setGroupingMode(mode)
+    setGroups(nextGroups)
+    setAssignment(nextAssignment)
+    setHasManualEdits(false)
+  }
+
+  const applyGroupingMode = (mode: GroupingMode) => {
+    if (mode === groupingMode) return
+    if (hasManualEdits) {
+      modals.openConfirmModal({
+        title: "Change grouping?",
+        children: (
+          <Text size="sm">
+            Changing the grouping mode will discard your manual group edits.
+          </Text>
+        ),
+        labels: { confirm: "Change grouping", cancel: "Keep my edits" },
+        confirmProps: { color: "orange" },
+        onConfirm: () => doPropose(mode),
+      })
+    } else {
+      doPropose(mode)
+    }
+  }
+
+  const enterOrganize = () => {
+    doPropose(groupingMode)
+    setStep(2)
+  }
+
+  const markEdited = () => setHasManualEdits(true)
+
+  const renameGroup = (id: string, name: string) => {
+    markEdited()
+    setGroups((prev) => prev.map((g) => (g.id === id ? { ...g, name } : g)))
+  }
+  const createGroup = (name: string) => {
+    markEdited()
+    setGroups((prev) => [
+      ...prev,
+      {
+        id: crypto.randomUUID(),
+        name,
+        memberKeys: [],
+        assignedSubstrateId: null,
+      },
+    ])
+  }
+  const removeGroup = (id: string) => {
+    markEdited()
+    setGroups((prev) => prev.filter((g) => g.id !== id))
+    setAssignment((prev) => {
+      const next = new Map(prev)
+      for (const [k, v] of prev) if (v === id) next.set(k, null)
+      return next
+    })
+  }
+  const assign = (key: string, groupId: string | null) => {
+    markEdited()
+    setAssignment((prev) => {
+      const next = new Map(prev)
+      next.set(key, groupId)
+      return next
+    })
+    setGroups((prev) =>
+      prev.map((g) => {
+        const isMember = g.memberKeys.includes(key)
+        const shouldBeMember = groupId === g.id
+        if (isMember === shouldBeMember) return g
+        return {
+          ...g,
+          memberKeys: shouldBeMember
+            ? [...g.memberKeys, key]
+            : g.memberKeys.filter((k) => k !== key),
+        }
+      }),
+    )
+  }
+  const setSubstrate = (groupId: string, substrateId: string | null) => {
+    markEdited()
+    setGroups((prev) =>
+      prev.map((g) =>
+        g.id === groupId ? { ...g, assignedSubstrateId: substrateId } : g,
+      ),
+    )
+  }
 
   const duplicatesFor = (targetId: string | null): number => {
     if (!parseResult || targetId == null) return 0
@@ -174,13 +267,36 @@ export function ImportDataModal({
         .map((f) => `${f.sourcePath ?? ""}|${f.direction ?? ""}`)
         .filter((k) => k !== "|"),
     )
-    return measurements.filter(
+    return selectedMeasurements.filter(
       (m) => seen.has(`${m.source}|${m.direction ?? ""}`) && m.source,
     ).length
   }
 
-  const performImport = async (targetId: string | null) => {
-    if (!parseResult || measurements.length === 0 || files.length === 0) return
+  const selectedFileCount = selectedPaths.size
+  const jvCurveCount = selectedMeasurements.filter(
+    (m) => (m.curve?.length ?? 0) > 0,
+  ).length
+  const curvePointCount = selectedMeasurements.reduce(
+    (sum, m) => sum + (m.curve?.length ?? 0),
+    0,
+  )
+  const unassignedCount = selectedMeasurements.filter((m) => {
+    const gid = assignment.get(measurementKey(m))
+    return gid == null
+  }).length
+  const skippedCount = (parseResult?.skipped ?? []).filter((s) =>
+    selectedPaths.has(s.file),
+  ).length
+  const allFileCount = parseResult
+    ? allFilePaths(buildTree(parseResult.inventory)).length
+    : 0
+  const deselectedCount = Math.max(0, allFileCount - selectedFileCount)
+  const duplicateCount = duplicatesFor(destinationId)
+
+  const performImport = async () => {
+    if (!parseResult || selectedMeasurements.length === 0 || files.length === 0)
+      return
+    const targetId = destinationMode === "existing" ? destinationId : null
     if (targetId != null && !experiments.some((e) => e.id === targetId)) {
       notifications.show({
         title: "Destination missing",
@@ -214,21 +330,20 @@ export function ImportDataModal({
 
     setImporting(true)
     try {
-      let destination: string
+      let destinationIdLocal: string
       if (targetId == null) {
-        // Create (or reuse on retry) the process-free destination and persist
-        // it BEFORE importing sources, so the backend can bind sources to a
-        // row that already exists in PostgreSQL.
-        destination = createdExperimentIdRef.current ?? crypto.randomUUID()
-        createdExperimentIdRef.current = destination
-        if (!experiments.some((e) => e.id === destination)) {
+        destinationIdLocal =
+          createdExperimentIdRef.current ?? crypto.randomUUID()
+        createdExperimentIdRef.current = destinationIdLocal
+        if (!experiments.some((e) => e.id === destinationIdLocal)) {
           const exp = newImportedExperiment(
             newExperimentName.trim() || "Imported Experiment",
           )
-          // Flush the state commit synchronously so the destination experiment
-          // is persisted before sources are bound to it (no frame-timing race).
           flushSync(() => {
-            setExperiments((prev) => [...prev, { ...exp, id: destination }])
+            setExperiments((prev) => [
+              ...prev,
+              { ...exp, id: destinationIdLocal },
+            ])
           })
           const expSaved = await flushSave()
           if (!expSaved) {
@@ -241,22 +356,23 @@ export function ImportDataModal({
           }
         }
       } else {
-        destination = targetId
+        destinationIdLocal = targetId
       }
 
       const importId = importIdRef.current ?? crypto.randomUUID()
       importIdRef.current = importId
 
-      // Persist original sources server-side and get measurements linked to
-      // their stored source evidence (idempotent per importId).
       const imported = await importMeasurementSources(
-        destination,
+        destinationIdLocal,
         importId,
         files,
         paths,
+        [...selectedPaths],
       )
 
-      const existing = results.find((r) => r.experimentId === destination)
+      const existing = results.find(
+        (r) => r.experimentId === destinationIdLocal,
+      )
       const hadUpload = !!existing?.nomad?.upload_id
       const existingObservations = new Set(
         (existing?.files ?? [])
@@ -264,10 +380,14 @@ export function ImportDataModal({
           .filter((k) => k !== "|"),
       )
 
-      // Retry only missing observations: a source file may contain several
-      // records, distinguished by their record locator (direction + row).
-      const newFiles = imported.measurements
-        .map((m) => ({ ...serverMeasurementToFile(m), localOnly: true }))
+      const keyOf = (m: ServerMeasurement) => measurementKey(m)
+      const filesByKey = new Map<string, MeasurementFile>()
+      const newFiles: MeasurementFile[] = imported.measurements
+        .map((m) => {
+          const f = { ...serverMeasurementToFile(m), localOnly: true }
+          filesByKey.set(keyOf(m), f)
+          return f
+        })
         .filter(
           (f) =>
             !f.sourceFileId ||
@@ -275,30 +395,37 @@ export function ImportDataModal({
               `${f.sourceFileId}|${f.sourceRecordLocator ?? ""}`,
             ),
         )
-      const newGroups = buildCandidateGroups(newFiles)
 
-      const updated: ExperimentResults = existing
+      const newGroups: DeviceGroup[] = groups.map((g) => ({
+        id: g.id,
+        deviceName: g.name,
+        files: g.memberKeys
+          .map((k) => filesByKey.get(k))
+          .filter((f): f is MeasurementFile => !!f),
+        assignedSubstrateId: g.assignedSubstrateId,
+      }))
+
+      const updated = existing
         ? {
             ...existing,
             files: [...existing.files, ...newFiles],
             deviceGroups: [...existing.deviceGroups, ...newGroups],
-            groupingStrategy: "import",
+            groupingStrategy: "import" as const,
           }
         : {
-            ...newExperimentResults(destination),
+            ...newExperimentResults(destinationIdLocal),
             files: newFiles,
             deviceGroups: newGroups,
-            groupingStrategy: "import",
+            groupingStrategy: "import" as const,
           }
       const reconciled = reconcileGroupIds(updated)
 
       if (newFiles.length > 0) {
-        // Commit all result/experiment/collection-ref state synchronously before
-        // flushing, so the persisted snapshot reflects the import (deterministic
-        // persistence completion, not an animation-frame timing heuristic).
         flushSync(() => {
           setResults((prev) => {
-            const idx = prev.findIndex((r) => r.experimentId === destination)
+            const idx = prev.findIndex(
+              (r) => r.experimentId === destinationIdLocal,
+            )
             if (idx >= 0) {
               return prev.map((r, i) => (i === idx ? reconciled : r))
             }
@@ -306,13 +433,11 @@ export function ImportDataModal({
           })
           setExperiments((prev) =>
             prev.map((e) =>
-              e.id === destination ? { ...e, hasResults: true } : e,
+              e.id === destinationIdLocal ? { ...e, hasResults: true } : e,
             ),
           )
-          // Keep Collection result-refs consistent with the persisted result
-          // (same shared helper the Results page uses).
           syncResultRefsForExperiment(
-            destination,
+            destinationIdLocal,
             [reconciled.id],
             reconciled.id,
             planes,
@@ -323,7 +448,6 @@ export function ImportDataModal({
       }
 
       const saved = await flushSave()
-
       if (!saved) {
         notifications.show({
           title: "Import not saved",
@@ -351,15 +475,10 @@ export function ImportDataModal({
           color: "yellow",
         })
       }
-      setFiles([])
-      setPaths([])
-      setParseResult(null)
-      setDestinationId(null)
-      importIdRef.current = null
-      createdExperimentIdRef.current = null
+      reset()
       onClose()
-      setActiveEntity({ kind: "experiment", id: destination })
-      updateLastSelected("experiment", destination)
+      setActiveEntity({ kind: "experiment", id: destinationIdLocal })
+      updateLastSelected("experiment", destinationIdLocal)
       void navigate({ to: "/results" })
     } catch (err) {
       notifications.show({
@@ -372,390 +491,163 @@ export function ImportDataModal({
     }
   }
 
+  const canContinue =
+    step === 0
+      ? false
+      : step === 1
+        ? selectedMeasurements.length > 0
+        : step === 2
+          ? destinationMode === "new" || destinationId != null
+          : false
+
+  const finalActionLabel =
+    destinationMode === "new"
+      ? "Create experiment & import"
+      : "Append measurements"
+
   return (
     <Modal
       opened={opened}
-      onClose={onClose}
+      onClose={handleClose}
       title="Import Data"
-      size="lg"
-      styles={{ content: { overflow: "hidden" } }}
+      size="min(96vw, 1440px)"
+      styles={{
+        content: {
+          display: "flex",
+          flexDirection: "column",
+          height: "min(88vh, 900px)",
+        },
+        body: {
+          display: "flex",
+          flexDirection: "column",
+          flex: 1,
+          minHeight: 0,
+          paddingTop: 0,
+        },
+      }}
     >
-      <Stack gap="md">
-        <Dropzone
-          onDrop={runPreview}
-          loading={loading || importing}
-          accept={[
-            "application/zip",
-            "application/x-zip-compressed",
-            MIME_TYPES.csv,
-            "text/plain",
-            "text/tab-separated-values",
-          ]}
-          maxSize={128 * 1024 ** 2}
-          style={{
-            borderStyle: "dashed",
-            borderWidth: 2,
-            borderColor: "var(--mantine-color-gray-4)",
-          }}
+      <Stepper
+        active={step}
+        onStepClick={(s) => {
+          if (s < step) setStep(s)
+        }}
+        allowNextStepsSelect={false}
+        size="xs"
+        mb="md"
+      >
+        <Stepper.Step label="Load" description="Choose files" />
+        <Stepper.Step label="Explore" description="Select data" />
+        <Stepper.Step label="Organize" description="Groups & destination" />
+        <Stepper.Step label="Review" description="Confirm & import" />
+      </Stepper>
+
+      <Box
+        style={{ flex: 1, minHeight: 0, overflowY: "auto", paddingRight: 4 }}
+      >
+        {step === 0 && (
+          <StepLoad loading={loading} error={error} onFiles={runPreview} />
+        )}
+
+        {step === 1 && parseResult && (
+          <StepExplore
+            parseResult={parseResult}
+            selectedPaths={selectedPaths}
+            onSelectionChange={setSelectedPaths}
+          />
+        )}
+
+        {step === 2 && parseResult && (
+          <StepOrganize
+            measurements={selectedMeasurements}
+            groupingMode={groupingMode}
+            groups={groups}
+            assignment={assignment}
+            destinationMode={destinationMode}
+            destinationId={destinationId}
+            newExperimentName={newExperimentName}
+            experiments={experiments}
+            substrates={destinationSubstrates}
+            actions={{
+              applyGroupingMode,
+              renameGroup,
+              createGroup,
+              removeGroup,
+              assign,
+              setSubstrate,
+            }}
+            onDestinationModeChange={setDestinationMode}
+            onDestinationIdChange={setDestinationId}
+            onNewExperimentNameChange={setNewExperimentName}
+          />
+        )}
+
+        {step === 3 && parseResult && (
+          <StepReview
+            parseResult={parseResult}
+            measurementCount={selectedMeasurements.length}
+            jvCurveCount={jvCurveCount}
+            curvePointCount={curvePointCount}
+            selectedFileCount={selectedFileCount}
+            groups={groups}
+            unassignedCount={unassignedCount}
+            skippedCount={skippedCount}
+            deselectedCount={deselectedCount}
+            duplicateCount={duplicateCount}
+            destinationMode={destinationMode}
+            destination={destination}
+            newExperimentName={newExperimentName}
+          />
+        )}
+      </Box>
+
+      <Group justify="space-between" pt="md">
+        <Button
+          variant="subtle"
+          color="gray"
+          onClick={handleClose}
+          disabled={importing}
         >
-          <Group justify="center" gap="xl" style={{ pointerEvents: "none" }}>
-            <div>
-              <Text size="xl" inline>
-                <IconUpload size={18} style={{ verticalAlign: -3 }} />
-              </Text>
-              <Text size="sm" inline mt={8}>
-                Drop a ZIP archive or CHOSE measurement files here
-              </Text>
-            </div>
-          </Group>
-        </Dropzone>
-
-        <Group gap="xs">
-          <Button
-            size="xs"
-            variant="default"
-            leftSection={<IconFile size={14} />}
-            onClick={() => fileInputRef.current?.click()}
-            disabled={importing}
-          >
-            Choose files
-          </Button>
-          <Button
-            size="xs"
-            variant="default"
-            leftSection={<IconFolder size={14} />}
-            onClick={() => dirInputRef.current?.click()}
-            disabled={importing}
-          >
-            Choose folder
-          </Button>
-          <Text size="xs" c="dimmed" style={{ flex: 1 }} ta="right">
-            {files.length > 0
-              ? `${files.length} source${files.length === 1 ? "" : "s"}`
-              : ""}
-          </Text>
+          Cancel
+        </Button>
+        <Group gap="sm">
+          {step > 0 && (
+            <Button
+              variant="default"
+              leftSection={<IconArrowLeft size={16} />}
+              onClick={() => setStep(step - 1)}
+              disabled={importing}
+            >
+              Back
+            </Button>
+          )}
+          {step >= 1 && step < 3 && (
+            <Button
+              rightSection={<IconArrowRight size={16} />}
+              onClick={() => {
+                if (step === 1) enterOrganize()
+                else setStep(3)
+              }}
+              disabled={!canContinue || importing}
+            >
+              Continue
+            </Button>
+          )}
+          {step === 3 && (
+            <Button
+              leftSection={<IconCheck size={16} />}
+              onClick={() => void performImport()}
+              loading={importing}
+              disabled={
+                importing ||
+                selectedMeasurements.length === 0 ||
+                (destinationMode === "existing" && destinationId == null)
+              }
+            >
+              {finalActionLabel}
+            </Button>
+          )}
         </Group>
-
-        <input
-          ref={fileInputRef}
-          type="file"
-          multiple
-          hidden
-          onChange={(e) => {
-            const list = Array.from(e.currentTarget.files ?? [])
-            e.currentTarget.value = ""
-            void runPreview(list)
-          }}
-        />
-        <input
-          ref={dirInputRef}
-          type="file"
-          multiple
-          hidden
-          // @ts-expect-error webkitdirectory is not in the TS DOM typings
-          webkitdirectory=""
-          onChange={(e) => {
-            const list = Array.from(e.currentTarget.files ?? [])
-            e.currentTarget.value = ""
-            void runPreview(list)
-          }}
-        />
-
-        {error && (
-          <Alert
-            icon={<IconInfoCircle size={16} />}
-            color="red"
-            title="Could not inspect files"
-          >
-            {error}
-          </Alert>
-        )}
-
-        {parseResult && !error && (
-          <>
-            <Divider />
-            <SectionLabel>Preview</SectionLabel>
-
-            {!hasMeasurements ? (
-              <Alert
-                icon={<IconInfoCircle size={16} />}
-                color="yellow"
-                title="No importable measurements found"
-              >
-                No supported measurement records were recognised in the selected
-                sources.
-              </Alert>
-            ) : (
-              <Group gap="sm" wrap="wrap">
-                <Tooltip
-                  label="Physical files in the archive or selection."
-                  withArrow
-                >
-                  <Badge variant="light">
-                    {parseResult.original_file_count} original file
-                    {parseResult.original_file_count === 1 ? "" : "s"}
-                  </Badge>
-                </Tooltip>
-                <Tooltip
-                  label="Files whose type was recognised (JV, summary, etc.)."
-                  withArrow
-                >
-                  <Badge variant="light" color="grape">
-                    {parseResult.recognized_file_count} recognized
-                  </Badge>
-                </Tooltip>
-                <Tooltip
-                  label="Parsed scientific records — one source file can produce several (FW + RV)."
-                  withArrow
-                >
-                  <Badge variant="light" color="blue">
-                    {measurements.length} measurement record
-                    {measurements.length === 1 ? "" : "s"}
-                  </Badge>
-                </Tooltip>
-                <Tooltip label="FW = forward scan records." withArrow>
-                  <Badge variant="light" color="cyan">
-                    {fwCount} FW
-                  </Badge>
-                </Tooltip>
-                <Tooltip label="RV = reverse scan records." withArrow>
-                  <Badge variant="light" color="grape">
-                    {rvCount} RV
-                  </Badge>
-                </Tooltip>
-                <Tooltip
-                  label="Records represented in a JV summary file."
-                  withArrow
-                >
-                  <Badge variant="light" color="teal">
-                    {inSummary} in summary
-                  </Badge>
-                </Tooltip>
-                {additional > 0 && (
-                  <Tooltip
-                    label="Records beyond the summary coverage."
-                    withArrow
-                  >
-                    <Badge variant="light" color="orange">
-                      {additional} additional
-                    </Badge>
-                  </Tooltip>
-                )}
-                {unknownCoverage > 0 && (
-                  <Tooltip
-                    label="Summary coverage could not be determined."
-                    withArrow
-                  >
-                    <Badge variant="light" color="gray">
-                      {unknownCoverage} unknown coverage
-                    </Badge>
-                  </Tooltip>
-                )}
-                <Tooltip
-                  label="Candidate device groups are derived from labels only — not confirmed physical devices."
-                  withArrow
-                >
-                  <Badge variant="light" color="indigo">
-                    {candidateGroups.length} candidate device group
-                    {candidateGroups.length === 1 ? "" : "s"}
-                  </Badge>
-                </Tooltip>
-              </Group>
-            )}
-
-            <Accordion variant="separated" multiple defaultValue={[]}>
-              {candidateGroups.length > 0 && (
-                <Accordion.Item value="groups">
-                  <Accordion.Control>
-                    Candidate device groups ({candidateGroups.length})
-                  </Accordion.Control>
-                  <Accordion.Panel>
-                    <Text size="xs" c="dimmed" mb={4}>
-                      Candidate identities are unconfirmed; no physical device
-                      is asserted.
-                    </Text>
-                    <Group gap="xs" wrap="wrap">
-                      {candidateGroups.map((g) => (
-                        <Badge key={g} size="xs" variant="outline">
-                          {g}
-                        </Badge>
-                      ))}
-                    </Group>
-                  </Accordion.Panel>
-                </Accordion.Item>
-              )}
-
-              <Accordion.Item value="inventory">
-                <Accordion.Control>
-                  File inventory ({inventory.length})
-                </Accordion.Control>
-                <Accordion.Panel>
-                  <ScrollArea.Autosize mah={180}>
-                    <List size="xs" c="dimmed">
-                      {inventory.map((e) => (
-                        <List.Item key={e.name}>
-                          <Code>{e.name}</Code>{" "}
-                          {e.recognized ? (
-                            <Badge size="xs" variant="light" color="green">
-                              recognized
-                            </Badge>
-                          ) : (
-                            <Badge size="xs" variant="light" color="gray">
-                              {e.type}
-                            </Badge>
-                          )}
-                        </List.Item>
-                      ))}
-                    </List>
-                  </ScrollArea.Autosize>
-                </Accordion.Panel>
-              </Accordion.Item>
-
-              <Accordion.Item value="measurements">
-                <Accordion.Control>
-                  Parsed measurements ({measurements.length})
-                </Accordion.Control>
-                <Accordion.Panel>
-                  <ScrollArea.Autosize mah={200}>
-                    <List size="xs" c="dimmed">
-                      {measurements.slice(0, 200).map((m, i) => (
-                        <List.Item key={`${m.source}-${m.direction}-${i}`}>
-                          <Code>{m.device || m.filename}</Code> ·{" "}
-                          {m.direction ?? "?"} · eff{" "}
-                          {m.eff != null ? `${m.eff}%` : "—"} · {m.source}
-                        </List.Item>
-                      ))}
-                    </List>
-                  </ScrollArea.Autosize>
-                </Accordion.Panel>
-              </Accordion.Item>
-
-              {(otherFiles.length > 0 || skipped.length > 0) && (
-                <Accordion.Item value="unsupported">
-                  <Accordion.Control>
-                    Unsupported / skipped ({otherFiles.length + skipped.length})
-                  </Accordion.Control>
-                  <Accordion.Panel>
-                    <ScrollArea.Autosize mah={160}>
-                      <List size="xs" c="dimmed">
-                        {otherFiles.map((o) => (
-                          <List.Item key={o.filename}>
-                            <Code>{o.filename}</Code> — recognized but not
-                            importable by this workflow
-                          </List.Item>
-                        ))}
-                        {skipped.map((s) => (
-                          <List.Item key={s.file}>
-                            <Code>{s.file}</Code> — {s.reason}
-                          </List.Item>
-                        ))}
-                      </List>
-                    </ScrollArea.Autosize>
-                  </Accordion.Panel>
-                </Accordion.Item>
-              )}
-            </Accordion>
-
-            {(parseResult.warnings?.length ?? 0) > 0 && (
-              <Alert
-                icon={<IconInfoCircle size={16} />}
-                color="yellow"
-                title="Warnings"
-              >
-                <List size="xs">
-                  {parseResult.warnings.map((w) => (
-                    <List.Item key={w}>{w}</List.Item>
-                  ))}
-                </List>
-              </Alert>
-            )}
-
-            {hasMeasurements && (
-              <>
-                <Divider />
-                <SectionLabel>Import destination</SectionLabel>
-                <SegmentedControl
-                  value={destinationMode}
-                  onChange={(v) => setDestinationMode(v as "existing" | "new")}
-                  data={[
-                    { label: "Existing experiment", value: "existing" },
-                    { label: "New experiment", value: "new" },
-                  ]}
-                  disabled={importing}
-                />
-
-                {destinationMode === "existing" ? (
-                  experiments.length === 0 ? (
-                    <Alert
-                      icon={<IconInfoCircle size={16} />}
-                      color="yellow"
-                      title="No experiments yet"
-                    >
-                      Switch to “New experiment” to create one from this data.
-                    </Alert>
-                  ) : (
-                    <Select
-                      label="Import into experiment"
-                      placeholder="Choose an experiment…"
-                      searchable
-                      data={experiments.map((e) => ({
-                        value: e.id,
-                        label: e.name || "Untitled",
-                      }))}
-                      value={destinationId}
-                      onChange={setDestinationId}
-                      disabled={importing}
-                    />
-                  )
-                ) : (
-                  <>
-                    <TextInput
-                      label="Experiment name"
-                      placeholder="Imported Experiment"
-                      value={newExperimentName}
-                      onChange={(e) =>
-                        setNewExperimentName(e.currentTarget.value)
-                      }
-                      disabled={importing}
-                    />
-                    <Text size="xs" c="dimmed">
-                      The new experiment has no fabrication recipe. Original
-                      files are stored durably and linked to each measurement.
-                    </Text>
-                  </>
-                )}
-
-                <Group justify="flex-end" gap="sm">
-                  <Button
-                    variant="outline"
-                    onClick={onClose}
-                    disabled={importing}
-                  >
-                    Cancel
-                  </Button>
-                  <Button
-                    leftSection={<IconCheck size={16} />}
-                    onClick={() =>
-                      void performImport(
-                        destinationMode === "existing" ? destinationId : null,
-                      )
-                    }
-                    loading={importing}
-                    disabled={
-                      importing ||
-                      (destinationMode === "existing" && !destinationId)
-                    }
-                  >
-                    {destinationMode === "existing"
-                      ? "Import measurements"
-                      : "Create & import"}
-                  </Button>
-                </Group>
-              </>
-            )}
-          </>
-        )}
-      </Stack>
+      </Group>
     </Modal>
   )
 }

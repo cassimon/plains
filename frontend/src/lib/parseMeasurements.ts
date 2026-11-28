@@ -207,12 +207,14 @@ export type ImportResult = {
 
 /** Confirm an import: persist original source files server-side and return the
  *  structured measurements linked to their stored source evidence. Idempotent
- *  per `importId` (retries reuse stored sources). */
+ *  per `importId` (retries reuse stored sources). `selectedPaths` optionally
+ *  restricts the import to a subset of the archive (complete relative paths). */
 export async function importMeasurementSources(
   experimentId: string,
   importId: string,
   files: File[],
   paths?: string[],
+  selectedPaths?: string[],
 ): Promise<ImportResult> {
   const token = await getTokenAsync()
   const form = new FormData()
@@ -224,6 +226,11 @@ export async function importMeasurementSources(
   if (paths) {
     for (const p of paths) {
       form.append("paths", p)
+    }
+  }
+  if (selectedPaths) {
+    for (const p of selectedPaths) {
+      form.append("selected_paths", p)
     }
   }
   const res = await fetch(`${OpenAPI.BASE}/api/v1/zip-explorer/import`, {

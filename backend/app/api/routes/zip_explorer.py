@@ -284,6 +284,7 @@ async def import_measurement_sources(
     import_id: uuid.UUID = Form(...),
     files: list[UploadFile] = File(default=[]),
     paths: list[str] = Form(default=[]),
+    selected_paths: list[str] = Form(default=[]),
 ) -> dict[str, Any]:
     """Confirm an import: persist original source files and return structured
     measurements linked to their source evidence.
@@ -293,6 +294,11 @@ async def import_measurement_sources(
     sources after verifying the incoming dataset is equivalent (same relative
     paths, sizes and SHA-256); a conflicting or cross-experiment reuse is
     rejected.
+
+    ``selected_paths`` optionally restricts the import to a subset of the
+    archive: only sources whose complete original relative path is listed are
+    stored, and only their measurements are returned. An empty list imports
+    everything (the historical behavior).
     """
     if not files:
         raise HTTPException(status_code=400, detail="No files provided.")
@@ -350,6 +356,17 @@ async def import_measurement_sources(
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         except ResourceLimitError as exc:
             raise HTTPException(status_code=413, detail=str(exc)) from exc
+
+    # Selection: restrict to the requested source paths (complete original
+    # relative paths, never basenames). Applies to both the physical sources and
+    # the measurements they produce, so the persisted content matches the
+    # confirmed preview exactly.
+    if selected_paths:
+        keep = set(selected_paths)
+        sources = [(rel, name, data) for rel, name, data in sources if rel in keep]
+        measurements = [
+            m for m in measurements if (m.get("source") or "") in keep
+        ]
 
     # Cross-archive duplicate exact-path rejection + file-count cap.
     for rel, _name, _data in sources:

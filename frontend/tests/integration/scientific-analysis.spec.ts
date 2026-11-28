@@ -1,5 +1,5 @@
 import path from "node:path"
-import { test, expect } from "./fixtures"
+import { expect, test } from "./fixtures"
 
 // Self-contained synthetic JV dataset (LabFlow-style import fixture).
 const FIXTURE = path.resolve(
@@ -9,23 +9,32 @@ const FIXTURE = path.resolve(
   "01-precise-perfect-complete.zip",
 )
 
-test("import → analyze → charts render with real data", async ({ authedPage }) => {
+test("import → analyze → charts render with real data", async ({
+  authedPage,
+}) => {
   await authedPage.goto("/")
   await expect(authedPage).not.toHaveURL(/login/, { timeout: 20_000 })
   await authedPage.getByRole("button", { name: "Experiments" }).click()
   await expect(authedPage).toHaveURL(/experiments/, { timeout: 20_000 })
 
-  await authedPage.getByRole("button", { name: "Import Data" }).click()
+  await authedPage.getByRole("button", { name: "Import Data" }).first().click()
   await authedPage
     .locator('.mantine-Dropzone-root input[type="file"]')
     .setInputFiles(FIXTURE)
+  await expect(
+    authedPage.getByRole("button", { name: "Select all", exact: true }),
+  ).toBeVisible({ timeout: 30_000 })
+  await authedPage.getByRole("button", { name: "Continue" }).click()
   await expect(authedPage.getByText("Import destination")).toBeVisible({
-    timeout: 30_000,
+    timeout: 10_000,
   })
   await authedPage.getByText("New experiment", { exact: true }).click()
   const name = `Scientific Analysis ${Date.now()}`
   await authedPage.getByPlaceholder("Imported Experiment").fill(name)
-  await authedPage.getByRole("button", { name: "Create & import" }).click()
+  await authedPage.getByRole("button", { name: "Continue" }).click()
+  await authedPage
+    .getByRole("button", { name: "Create experiment & import" })
+    .click()
 
   await expect(authedPage).toHaveURL(/results/, { timeout: 30_000 })
   await expect(

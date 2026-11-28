@@ -28,19 +28,23 @@ The app has a vertical icon bar on the left. The main sections are:
 ## 3. Importing existing experimental data
 
 If you already have measurement files (individual files, an extracted directory,
-or a ZIP archive from the instrument), bring them into the native Results
-workflow:
+or a ZIP archive from the instrument), use the **Import Data** guided wizard. It
+walks through four steps and does not create anything until you confirm:
 
-1. Open **Results** and select (or create) the experiment.
-2. Drop the files, folder or `.zip` archive onto the Results drop zone.
-3. Plains parses the measurements (including forward/reverse JV scans), groups
-   them by device and shows them for review.
-4. Assign device groups to substrates, move measurements between groups, and
-   exclude any files you don't want.
-5. Confirm the review; the measurements are saved and can be prepared for NOMAD.
+1. **Load** — drop a ZIP archive, a folder, or individual CHOSE measurement
+   files. Plains inspects the data without modifying anything.
+2. **Explore & select** — a directory tree shows what the archive contains
+   (recognized measurements, supporting files, unsupported files). Select or
+   deselect files and folders to import only part of a complex archive.
+3. **Organize** — choose a new or existing experiment, and review the proposed
+   device groups (by device label, parent folder, a single group, or manually).
+   Rename groups, reassign measurements, and leave some unassigned.
+4. **Review & import** — a summary of exactly what will be created or updated.
+   Confirm to import; scientific review and NOMAD preparation can be done later.
 
 ZIP archives are expanded automatically; their original files are kept available
-for NOMAD preparation. You do **not** need to create a Process first.
+for NOMAD preparation. You do **not** need to create a Process first. Importing
+never triggers a NOMAD upload.
 
 ## 4. What Organization, Process, Experiment and Results mean
 
