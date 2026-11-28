@@ -5,7 +5,10 @@ import { IconArrowLeft, IconArrowRight, IconCheck } from "@tabler/icons-react"
 import { useNavigate } from "@tanstack/react-router"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { flushSync } from "react-dom"
+import { buildImportFindings, type ImportFinding } from "@/lib/importFindings"
 import {
+  type ConsolidationProposal,
+  consolidationProposals,
   type GroupingMode,
   measurementKey,
   type ProposedGroup,
@@ -85,6 +88,7 @@ export function ImportDataModal({
   const [destinationId, setDestinationId] = useState<string | null>(null)
   const [newExperimentName, setNewExperimentName] = useState("")
   const [importing, setImporting] = useState(false)
+  const [revealSources, setRevealSources] = useState<Set<string> | null>(null)
   const previewRequestIdRef = useRef(0)
   const importIdRef = useRef<string | null>(null)
   const createdExperimentIdRef = useRef<string | null>(null)
@@ -116,6 +120,7 @@ export function ImportDataModal({
     setHasManualEdits(false)
     setDestinationId(null)
     setNewExperimentName("")
+    setRevealSources(null)
     importIdRef.current = null
     createdExperimentIdRef.current = null
   }
@@ -158,6 +163,33 @@ export function ImportDataModal({
         selectedPaths.has(m.source),
       ),
     [parseResult, selectedPaths],
+  )
+
+  const importFindings = useMemo(
+    () => buildImportFindings(selectedMeasurements),
+    [selectedMeasurements],
+  )
+  const consolidations = useMemo(
+    () => consolidationProposals(selectedMeasurements),
+    [selectedMeasurements],
+  )
+
+  // Only surface consolidation proposals that would actually change the current
+  // assignment (members spread across different groups, or unassigned). A
+  // proposal whose members already share one group is already satisfied.
+  const actionableConsolidations = useMemo(
+    () =>
+      consolidations.filter((c) => {
+        const ids = new Set<string>()
+        let hasUnassigned = false
+        for (const k of c.memberKeys) {
+          const gid = assignment.get(k)
+          if (gid == null) hasUnassigned = true
+          else ids.add(gid)
+        }
+        return ids.size > 1 || hasUnassigned
+      }),
+    [consolidations, assignment],
   )
 
   const destination =
@@ -256,6 +288,71 @@ export function ImportDataModal({
         g.id === groupId ? { ...g, assignedSubstrateId: substrateId } : g,
       ),
     )
+  }
+
+  /** Merge a consolidation proposal into a single group (explicit confirm —
+   *  normalization alone never establishes identity). */
+  const consolidateProposal = (proposal: ConsolidationProposal) => {
+    markEdited()
+    const existing = groups.find((g) => g.name === proposal.name)
+    const targetId = existing?.id ?? crypto.randomUUID()
+    setGroups((prev) => {
+      const memberSet = new Set(proposal.memberKeys)
+      const hasTarget = prev.some((g) => g.id === targetId)
+      const next = prev.map((g) => {
+        if (g.id === targetId) {
+          const keys = new Set([...g.memberKeys, ...memberSet])
+          return { ...g, memberKeys: [...keys] }
+        }
+        return {
+          ...g,
+          memberKeys: g.memberKeys.filter((k) => !memberSet.has(k)),
+        }
+      })
+      if (hasTarget) return next
+      return [
+        ...next,
+        {
+          id: targetId,
+          name: proposal.name,
+          memberKeys: [...memberSet],
+          assignedSubstrateId: null,
+        },
+      ]
+    })
+    setAssignment((prev) => {
+      const next = new Map(prev)
+      for (const k of proposal.memberKeys) next.set(k, targetId)
+      return next
+    })
+  }
+
+  /** Batch reassignment: move several measurement keys into one target group
+   *  (reuses the local assignment state — no persistence). */
+  const batchAssign = (keys: string[], targetGroupId: string | null) => {
+    markEdited()
+    const memberSet = new Set(keys)
+    setAssignment((prev) => {
+      const next = new Map(prev)
+      for (const k of keys) next.set(k, targetGroupId)
+      return next
+    })
+    setGroups((prev) =>
+      prev.map((g) => {
+        const isTarget = g.id === targetGroupId
+        const nextKeys = isTarget
+          ? [...new Set([...g.memberKeys, ...memberSet])]
+          : g.memberKeys.filter((k) => !memberSet.has(k))
+        return { ...g, memberKeys: nextKeys }
+      }),
+    )
+  }
+
+  /** Reveal a finding's affected measurements in the Organize step. */
+  const revealFinding = (finding: ImportFinding) => {
+    if (finding.sources.length === 0) return
+    setRevealSources(new Set(finding.sources))
+    setStep(2)
   }
 
   const duplicatesFor = (targetId: string | null): number => {
@@ -553,6 +650,7 @@ export function ImportDataModal({
             parseResult={parseResult}
             selectedPaths={selectedPaths}
             onSelectionChange={setSelectedPaths}
+            importFindings={importFindings}
           />
         )}
 
@@ -567,6 +665,9 @@ export function ImportDataModal({
             newExperimentName={newExperimentName}
             experiments={experiments}
             substrates={destinationSubstrates}
+            consolidations={actionableConsolidations}
+            revealSources={revealSources}
+            onClearReveal={() => setRevealSources(null)}
             actions={{
               applyGroupingMode,
               renameGroup,
@@ -574,6 +675,8 @@ export function ImportDataModal({
               removeGroup,
               assign,
               setSubstrate,
+              consolidate: consolidateProposal,
+              batchAssign,
             }}
             onDestinationModeChange={setDestinationMode}
             onDestinationIdChange={setDestinationId}
@@ -596,6 +699,8 @@ export function ImportDataModal({
             destinationMode={destinationMode}
             destination={destination}
             newExperimentName={newExperimentName}
+            importFindings={importFindings}
+            onReveal={revealFinding}
           />
         )}
       </Box>

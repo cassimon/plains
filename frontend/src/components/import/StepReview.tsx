@@ -1,6 +1,7 @@
 import {
   Alert,
   Badge,
+  Button,
   Code,
   Divider,
   Group,
@@ -10,13 +11,32 @@ import {
 } from "@mantine/core"
 import {
   IconAlertTriangle,
+  IconArrowLeft,
   IconCheck,
   IconInfoCircle,
 } from "@tabler/icons-react"
+import type { ImportFinding, ImportFindings } from "@/lib/importFindings"
 import type { ProposedGroup } from "@/lib/importGrouping"
 import type { ParseResult } from "@/lib/parseMeasurements"
 import type { Experiment } from "@/store/AppContext"
 import { SectionLabel } from "../SectionLabel"
+
+function dedupeFindings(findings: ImportFinding[]): ImportFinding[] {
+  const seen = new Set<string>()
+  const out: ImportFinding[] = []
+  for (const f of findings) {
+    const k = `${f.type}|${f.title}|${f.detail}`
+    if (seen.has(k)) continue
+    seen.add(k)
+    out.push(f)
+  }
+  return out
+}
+
+function shortSource(source: string): string {
+  const parts = source.replace(/\\/g, "/").split("/")
+  return parts.slice(-1)[0] || source
+}
 
 /**
  * Step 4 — Review & import. Summarize exactly what will be persisted before the
@@ -37,6 +57,8 @@ export function StepReview({
   destinationMode,
   destination,
   newExperimentName,
+  importFindings,
+  onReveal,
 }: {
   parseResult: ParseResult
   measurementCount: number
@@ -51,6 +73,8 @@ export function StepReview({
   destinationMode: "existing" | "new"
   destination: Experiment | null
   newExperimentName: string
+  importFindings: ImportFindings
+  onReveal: (finding: ImportFinding) => void
 }) {
   const destinationLabel =
     destinationMode === "new"
@@ -115,6 +139,78 @@ export function StepReview({
               )}
             </Group>
           ))}
+        </Stack>
+      )}
+
+      {(importFindings.attention > 0 || importFindings.info > 0) && (
+        <Stack gap={4}>
+          <SectionLabel>Scientific review</SectionLabel>
+          {importFindings.attention > 0 && (
+            <Alert
+              color="yellow"
+              variant="light"
+              icon={<IconAlertTriangle size={16} />}
+              title={`${importFindings.attention} finding${
+                importFindings.attention === 1 ? "" : "s"
+              } need${importFindings.attention === 1 ? "s" : ""} attention`}
+            >
+              <List size="xs">
+                {dedupeFindings(
+                  importFindings.findings.filter(
+                    (f) => f.severity === "attention",
+                  ),
+                )
+                  .slice(0, 8)
+                  .map((f) => (
+                    <List.Item key={`${f.type}|${f.title}|${f.detail}`}>
+                      <Text size="xs" fw={600} span>
+                        {f.title}:{" "}
+                      </Text>
+                      {f.detail}
+                      <Group gap={4} mt={2}>
+                        {f.sources.slice(0, 3).map((s) => (
+                          <Code key={s} fz={10} block={false}>
+                            {shortSource(s)}
+                          </Code>
+                        ))}
+                        {f.sources.length > 3 && (
+                          <Text size="xs" c="dimmed" span>
+                            +{f.sources.length - 3} more
+                          </Text>
+                        )}
+                        <Button
+                          size="xs"
+                          variant="subtle"
+                          leftSection={<IconArrowLeft size={12} />}
+                          onClick={() => onReveal(f)}
+                        >
+                          Review in Organize
+                        </Button>
+                      </Group>
+                    </List.Item>
+                  ))}
+                {importFindings.attention > 8 && (
+                  <List.Item>
+                    <Text size="xs" c="dimmed">
+                      …and {importFindings.attention - 8} more.
+                    </Text>
+                  </List.Item>
+                )}
+              </List>
+            </Alert>
+          )}
+          {importFindings.info > 0 && (
+            <Text size="xs" c="dimmed">
+              {importFindings.info} informational note
+              {importFindings.info === 1 ? "" : "s"} (e.g. missing metrics).
+            </Text>
+          )}
+          {importFindings.references.size > 0 && (
+            <Text size="xs" c="violet.7">
+              Reference sample{importFindings.references.size === 1 ? "" : "s"}:{" "}
+              {[...importFindings.references].join(", ")}
+            </Text>
+          )}
         </Stack>
       )}
 

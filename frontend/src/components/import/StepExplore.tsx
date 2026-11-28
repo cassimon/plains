@@ -12,13 +12,17 @@ import {
   Tooltip,
 } from "@mantine/core"
 import {
+  IconAlertTriangle,
   IconChevronDown,
   IconChevronRight,
   IconFile,
+  IconFlask,
   IconFolder,
+  IconInfoCircle,
   IconSearch,
 } from "@tabler/icons-react"
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
+import { type ImportFindings, supportingFilesFor } from "@/lib/importFindings"
 import {
   allFilePaths,
   buildTree,
@@ -221,14 +225,17 @@ export function StepExplore({
   parseResult,
   selectedPaths,
   onSelectionChange,
+  importFindings,
 }: {
   parseResult: ParseResult
   selectedPaths: Set<string>
   onSelectionChange: (paths: Set<string>) => void
+  importFindings: ImportFindings
 }) {
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
   const [query, setQuery] = useState("")
   const [focusedPath, setFocusedPath] = useState<string | null>(null)
+  const expandedInitRef = useRef(false)
 
   const inventory = parseResult.inventory
   const tree = useMemo(() => buildTree(inventory), [inventory])
@@ -247,6 +254,14 @@ export function StepExplore({
     return map
   }, [parseResult.measurements])
   const filtered = useMemo(() => filterTree(tree, query), [tree, query])
+
+  // Expand the first top-level directory once, so the archive isn't collapsed.
+  useEffect(() => {
+    if (expandedInitRef.current || tree.length === 0) return
+    const firstRoot = tree[0]
+    if (firstRoot?.directory) setExpanded(new Set([firstRoot.path]))
+    expandedInitRef.current = true
+  }, [tree])
 
   const selectedMeasurements = parseResult.measurements.filter((m) =>
     selectedPaths.has(m.source),
@@ -291,6 +306,18 @@ export function StepExplore({
   const focusedMeasurements = focusedPath
     ? (measurementsBySource.get(focusedPath) ?? [])
     : []
+  const focusedSupporting =
+    focusedPath && focused && !focused.directory
+      ? supportingFilesFor(focusedPath, inventory)
+      : []
+  const focusedSummaryCoverage = focusedMeasurements.some(
+    (m) => m.in_summary === true,
+  )
+  const focusedReference =
+    focusedMeasurements.length > 0 &&
+    importFindings.references.has(
+      focusedMeasurements[0].device || focusedMeasurements[0].substrate_group,
+    )
 
   return (
     <Group align="stretch" gap="md" wrap="nowrap">
@@ -333,6 +360,49 @@ export function StepExplore({
               {curvePointCount} curve point{curvePointCount === 1 ? "" : "s"}
             </Badge>
           </Tooltip>
+          {importFindings.attention > 0 && (
+            <Tooltip
+              label="Scientific findings that need your attention."
+              withArrow
+            >
+              <Badge
+                variant="light"
+                color="yellow"
+                leftSection={<IconAlertTriangle size={12} />}
+              >
+                {importFindings.attention} need attention
+              </Badge>
+            </Tooltip>
+          )}
+          {importFindings.info > 0 && (
+            <Tooltip
+              label="Informational notes (e.g. missing metrics)."
+              withArrow
+            >
+              <Badge
+                variant="light"
+                color="gray"
+                leftSection={<IconInfoCircle size={12} />}
+              >
+                {importFindings.info} note{importFindings.info === 1 ? "" : "s"}
+              </Badge>
+            </Tooltip>
+          )}
+          {importFindings.references.size > 0 && (
+            <Tooltip
+              label="Reference samples recognized by their label."
+              withArrow
+            >
+              <Badge
+                variant="light"
+                color="violet"
+                leftSection={<IconFlask size={12} />}
+              >
+                {importFindings.references.size} reference
+                {importFindings.references.size === 1 ? "" : "s"}
+              </Badge>
+            </Tooltip>
+          )}
         </Group>
 
         <Group gap="xs" mb="xs">
@@ -404,9 +474,60 @@ export function StepExplore({
       >
         <SectionLabel>Details</SectionLabel>
         {!focused ? (
-          <Text size="xs" c="dimmed">
-            Select a file or folder in the tree to see its scientific details.
-          </Text>
+          <Stack gap="xs">
+            <Group justify="space-between" wrap="nowrap">
+              <Text size="xs" c="dimmed">
+                Files
+              </Text>
+              <Text size="xs" fw={600}>
+                {parseResult.original_file_count}
+              </Text>
+            </Group>
+            <Group justify="space-between" wrap="nowrap">
+              <Text size="xs" c="dimmed">
+                Recognized
+              </Text>
+              <Text size="xs" fw={600}>
+                {parseResult.recognized_file_count}
+              </Text>
+            </Group>
+            <Group justify="space-between" wrap="nowrap">
+              <Text size="xs" c="dimmed">
+                Measurements
+              </Text>
+              <Text size="xs" fw={600}>
+                {parseResult.measurements.length}
+              </Text>
+            </Group>
+            <Divider />
+            <Text size="xs" fw={600}>
+              Inspection
+            </Text>
+            {importFindings.attention > 0 && (
+              <Text size="xs" c="yellow.7">
+                {importFindings.attention} finding
+                {importFindings.attention === 1 ? "" : "s"} need
+                {importFindings.attention === 1 ? "s" : ""} attention
+              </Text>
+            )}
+            {importFindings.info > 0 && (
+              <Text size="xs" c="dimmed">
+                {importFindings.info} informational note
+                {importFindings.info === 1 ? "" : "s"}
+              </Text>
+            )}
+            {importFindings.references.size > 0 && (
+              <Text size="xs" c="violet.7">
+                Reference sample
+                {importFindings.references.size === 1 ? "" : "s"}:{" "}
+                {[...importFindings.references].join(", ")}
+              </Text>
+            )}
+            <Text size="xs" c="dimmed">
+              Select a file or folder in the tree to see its scientific details
+              and its related supporting files.
+            </Text>
+          </Stack>
         ) : (
           <Stack gap="xs">
             <Group gap={6} wrap="nowrap">
@@ -468,6 +589,28 @@ export function StepExplore({
                     {KIND_STYLE[kindOf(focused, hasMeasurements)].label}
                   </Badge>
                 </Group>
+                {focusedSummaryCoverage && (
+                  <Text size="xs" c="dimmed">
+                    Referenced by a JV Summary file.
+                  </Text>
+                )}
+                {focusedReference && (
+                  <Text size="xs" c="violet.7">
+                    Reference sample.
+                  </Text>
+                )}
+                {focusedSupporting.length > 0 && (
+                  <Stack gap={2} mt={2}>
+                    <Text size="xs" c="dimmed">
+                      Supporting files
+                    </Text>
+                    {focusedSupporting.map((p) => (
+                      <Text key={p} size="xs" truncate>
+                        {p.split("/").pop()}
+                      </Text>
+                    ))}
+                  </Stack>
+                )}
                 {focusedMeasurements.map((m, i) => {
                   const key = `${m.direction ?? "?"}-${i}`
                   return (
