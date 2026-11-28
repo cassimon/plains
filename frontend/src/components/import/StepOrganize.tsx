@@ -19,8 +19,10 @@ import {
   IconArrowRight,
   IconChevronDown,
   IconChevronRight,
+  IconEdit,
   IconLink,
   IconPlus,
+  IconRestore,
   IconSearch,
   IconTrash,
 } from "@tabler/icons-react"
@@ -32,6 +34,7 @@ import {
   groupEvidence,
   measurementKey,
   type ProposedGroup,
+  sampleLabel,
 } from "@/lib/importGrouping"
 import type { ServerMeasurement } from "@/lib/parseMeasurements"
 import type { Experiment, Substrate } from "@/store/AppContext"
@@ -57,10 +60,9 @@ function evidenceText(ev: GroupEvidence): string | null {
 }
 
 /**
- * Step 3 — Organize. Choose the destination experiment and propose/refine
- * device groups. Groups are shown as compact, expandable sections; groupings
- * are organizational proposals, not scientific facts. Also offers batch
- * reassignment and evidence annotations.
+ * Step 3 — Organize. A read-only "Recommended organization" is the default; the
+ * destination and a collapsible "Edit organization" section hold the manual
+ * tools. Groupings are organizational proposals, never scientific facts.
  */
 export function StepOrganize({
   measurements,
@@ -73,8 +75,10 @@ export function StepOrganize({
   experiments,
   substrates,
   consolidations,
+  ambiguities,
   revealSources,
   onClearReveal,
+  onResetToRecommended,
   actions,
   onDestinationModeChange,
   onDestinationIdChange,
@@ -90,8 +94,10 @@ export function StepOrganize({
   experiments: Experiment[]
   substrates: Substrate[]
   consolidations: ConsolidationProposal[]
+  ambiguities: ConsolidationProposal[]
   revealSources: Set<string> | null
   onClearReveal: () => void
+  onResetToRecommended: () => void
   actions: {
     applyGroupingMode(mode: GroupingMode): void
     renameGroup(id: string, name: string): void
@@ -106,6 +112,7 @@ export function StepOrganize({
   onDestinationIdChange(id: string | null): void
   onNewExperimentNameChange(name: string): void
 }) {
+  const [editOpen, setEditOpen] = useState(false)
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
   const [search, setSearch] = useState("")
   const [selectedGroups, setSelectedGroups] = useState<Set<string>>(new Set())
@@ -126,6 +133,31 @@ export function StepOrganize({
     }
     return map
   }, [groups, measurementsByKey])
+
+  const samplesByGroup = useMemo(() => {
+    const map = new Map<string, { label: string; keys: string[] }[]>()
+    for (const g of groups) {
+      const bySample = new Map<string, string[]>()
+      for (const k of g.memberKeys) {
+        const m = measurementsByKey.get(k)
+        if (!m) continue
+        const label = sampleLabel(m)
+        const arr = bySample.get(label) ?? []
+        arr.push(k)
+        bySample.set(label, arr)
+      }
+      map.set(
+        g.id,
+        [...bySample.entries()].map(([label, keys]) => ({ label, keys })),
+      )
+    }
+    return map
+  }, [groups, measurementsByKey])
+
+  const totalSamples = useMemo(
+    () => new Set(measurements.map(sampleLabel)).size,
+    [measurements],
+  )
 
   const revealActive = revealSources !== null
   const isRevealed = (source: string | undefined): boolean =>
@@ -198,6 +230,40 @@ export function StepOrganize({
     setBatchTarget(null)
   }
 
+  const renderReadOnlyMeasurement = (key: string) => {
+    const m = measurementsByKey.get(key)
+    if (!m) return null
+    const revealed = isRevealed(m.source)
+    return (
+      <Group
+        key={key}
+        gap={6}
+        wrap="nowrap"
+        py={2}
+        px={4}
+        style={{
+          borderRadius: 4,
+          background: revealed
+            ? "var(--mantine-color-yellow-light)"
+            : undefined,
+        }}
+      >
+        <Code fz="xs" block={false}>
+          {shortSource(m.source)}
+        </Code>
+        {m.direction && (
+          <Badge
+            size="xs"
+            variant="outline"
+            color={m.direction === "FW" ? "cyan" : "grape"}
+          >
+            {m.direction}
+          </Badge>
+        )}
+      </Group>
+    )
+  }
+
   const renderMeasurement = (key: string) => {
     const m = measurementsByKey.get(key)
     if (!m) return null
@@ -223,7 +289,7 @@ export function StepOrganize({
           </Code>
         </Tooltip>
         <Text size="xs" c="dimmed">
-          {m.device || m.filename}
+          {sampleLabel(m)}
         </Text>
         {m.direction && (
           <Badge
@@ -294,143 +360,63 @@ export function StepOrganize({
       </Box>
 
       <Box>
-        <SectionLabel>Device grouping</SectionLabel>
-        <SegmentedControl
-          value={groupingMode}
-          onChange={(v) => actions.applyGroupingMode(v as GroupingMode)}
-          data={[
-            { label: "Device labels", value: "device" },
-            { label: "Parent folders", value: "folder" },
-            { label: "Single group", value: "single" },
-            { label: "Manual", value: "manual" },
-          ]}
-          mb="sm"
-        />
-        <Text size="xs" c="dimmed">
-          Grouping is an organizational proposal — it does not assert physical
-          devices or scientific identities.
+        <SectionLabel>Recommended organization</SectionLabel>
+        <Group gap="sm" wrap="wrap" mb="xs">
+          <Badge variant="light" color="indigo">
+            {groups.length} experimental group{groups.length === 1 ? "" : "s"}
+          </Badge>
+          <Badge variant="light">
+            {totalSamples} sample{totalSamples === 1 ? "" : "s"}
+          </Badge>
+          <Badge variant="light" color="blue">
+            {measurements.length} measurement record
+            {measurements.length === 1 ? "" : "s"}
+          </Badge>
+        </Group>
+        <Text size="xs" c="dimmed" mb="xs">
+          Devices are grouped by experimental identity; distinct cells and
+          samples stay separate within each group. Nothing is merged silently.
         </Text>
-      </Box>
 
-      {consolidations.length > 0 && (
-        <Box>
-          <SectionLabel>Suggested merges</SectionLabel>
-          <Text size="xs" c="dimmed" mb="xs">
-            Distinct labels that appear to be the same device. Nothing is merged
-            automatically — review and confirm each merge explicitly.
-          </Text>
-          <Stack gap="xs">
-            {consolidations.map((c) => (
-              <Paper key={c.id} withBorder p="xs">
-                <Group gap="xs" wrap="nowrap">
-                  <IconLink size={14} color="var(--mantine-color-violet-6)" />
-                  <Stack gap={0} style={{ flex: 1, minWidth: 0 }}>
-                    <Text size="xs" fw={600}>
-                      {c.rawLabels.join("  +  ")} → {c.name}
-                    </Text>
-                    <Text size="xs" c="dimmed">
-                      {c.evidence} · {c.memberKeys.length} record
-                      {c.memberKeys.length === 1 ? "" : "s"}
-                    </Text>
-                  </Stack>
-                  <Button
-                    size="xs"
-                    variant="light"
-                    color="violet"
-                    onClick={() => actions.consolidate(c)}
-                  >
-                    Merge
-                  </Button>
+        {ambiguities.length > 0 && (
+          <Paper
+            withBorder
+            p="xs"
+            mb="xs"
+            style={{ borderColor: "var(--mantine-color-yellow-5)" }}
+          >
+            <Text size="xs" fw={600} c="yellow.7">
+              Unresolved identities
+            </Text>
+            <Stack gap={2} mt={4}>
+              {ambiguities.map((a) => (
+                <Group key={a.id} gap={6} wrap="nowrap">
+                  <Text size="xs">
+                    {a.rawLabels.join(" and ")} → “{a.name}”
+                  </Text>
+                  <Text size="xs" c="dimmed">
+                    may be the same sample — review in Edit organization.
+                  </Text>
                 </Group>
-              </Paper>
-            ))}
-          </Stack>
-        </Box>
-      )}
-
-      <Box>
-        <SectionLabel>Groups</SectionLabel>
-        <TextInput
-          size="xs"
-          placeholder="Search measurements…"
-          leftSection={<IconSearch size={14} />}
-          value={search}
-          onChange={(e) => setSearch(e.currentTarget.value)}
-          mb="xs"
-        />
-        {revealActive && (
-          <Group gap="xs" mb="xs">
-            <Badge variant="light" color="yellow">
-              Focusing on {revealSources?.size ?? 0} source file
-              {(revealSources?.size ?? 0) === 1 ? "" : "s"}
-            </Badge>
-            <Button size="xs" variant="subtle" onClick={onClearReveal}>
-              Clear focus
-            </Button>
-          </Group>
-        )}
-        {selectedGroups.size > 0 && (
-          <Paper withBorder p="xs" mb="xs">
-            <Group gap="xs" wrap="nowrap">
-              <Text size="xs" fw={600}>
-                {selectedGroups.size} group
-                {selectedGroups.size === 1 ? "" : "s"} · {selectedKeys.length}{" "}
-                record{selectedKeys.length === 1 ? "" : "s"}
-              </Text>
-              <Select
-                size="xs"
-                style={{ flex: 1 }}
-                placeholder="Move into…"
-                searchable
-                data={groups
-                  .filter((g) => !selectedGroups.has(g.id))
-                  .map((g) => ({
-                    value: g.id,
-                    label: g.name || "Unnamed group",
-                  }))}
-                value={batchTarget}
-                onChange={setBatchTarget}
-              />
-              <Button
-                size="xs"
-                variant="light"
-                rightSection={<IconArrowRight size={14} />}
-                disabled={!canBatchMove}
-                onClick={doBatchMove}
-              >
-                Move
-              </Button>
-              <ActionIcon
-                size="sm"
-                variant="subtle"
-                onClick={() => setSelectedGroups(new Set())}
-                aria-label="Clear selection"
-              >
-                <IconTrash size={14} />
-              </ActionIcon>
-            </Group>
+              ))}
+            </Stack>
           </Paper>
         )}
+
         <Stack gap="xs">
           {groups.length === 0 && (
             <Text size="xs" c="dimmed">
-              No groups yet — measurements are unassigned. Use “New group” or
-              assign them from the Unassigned section below.
+              No groups yet.
             </Text>
           )}
           {groups.map((g) => {
             const isOpen = expanded.has(g.id)
             const ev = evidenceByGroup.get(g.id)
             const evText = ev ? evidenceText(ev) : null
+            const samples = samplesByGroup.get(g.id) ?? []
             return (
               <Paper key={g.id} withBorder p="xs">
                 <Group gap="xs" wrap="nowrap">
-                  <Checkbox
-                    size="xs"
-                    checked={selectedGroups.has(g.id)}
-                    onChange={() => toggleGroupSelection(g.id)}
-                    aria-label={`Select group ${g.name}`}
-                  />
                   <ActionIcon
                     size="sm"
                     variant="subtle"
@@ -443,67 +429,261 @@ export function StepOrganize({
                       <IconChevronRight size={14} />
                     )}
                   </ActionIcon>
-                  <TextInput
-                    size="xs"
-                    style={{ flex: 1 }}
-                    value={g.name}
-                    onChange={(e) =>
-                      actions.renameGroup(g.id, e.currentTarget.value)
-                    }
-                  />
-                  <Badge size="sm" variant="light">
-                    {g.memberKeys.length}
+                  <Text size="sm" fw={600} style={{ flex: 1 }} truncate>
+                    {g.name}
+                  </Text>
+                  <Badge size="sm" variant="outline">
+                    {samples.length} sample{samples.length === 1 ? "" : "s"}
                   </Badge>
-                  {substrates.length > 0 && (
-                    <Select
-                      size="xs"
-                      w={170}
-                      placeholder="Substrate"
-                      clearable
-                      data={substrates.map((s) => ({
-                        value: s.id,
-                        label: s.name,
-                      }))}
-                      value={g.assignedSubstrateId ?? null}
-                      onChange={(v) => actions.setSubstrate(g.id, v)}
-                    />
-                  )}
-                  <Tooltip
-                    label="Remove group (members become unassigned)"
-                    withArrow
-                  >
-                    <ActionIcon
-                      size="sm"
-                      variant="subtle"
-                      color="red"
-                      onClick={() => actions.removeGroup(g.id)}
-                    >
-                      <IconTrash size={14} />
-                    </ActionIcon>
-                  </Tooltip>
+                  <Badge size="sm" variant="light">
+                    {g.memberKeys.length} record
+                    {g.memberKeys.length === 1 ? "" : "s"}
+                  </Badge>
                 </Group>
                 {evText && (
-                  <Text size="xs" c="dimmed" mt={2} ml={44}>
+                  <Text size="xs" c="dimmed" mt={2} ml={30}>
                     {evText}
                   </Text>
                 )}
                 <Collapse in={isOpen}>
-                  <Stack gap={0} mt="xs">
-                    {visibleKeys(g.memberKeys).map(renderMeasurement)}
+                  <Stack gap="xs" mt="xs" ml={30}>
+                    {samples.map((s) => (
+                      <Stack key={s.label} gap={0}>
+                        <Text size="xs" fw={600} c="dimmed">
+                          {s.label}
+                        </Text>
+                        {visibleKeys(s.keys).map(renderReadOnlyMeasurement)}
+                      </Stack>
+                    ))}
                   </Stack>
                 </Collapse>
               </Paper>
             )
           })}
-          <Button
-            size="xs"
-            variant="light"
-            leftSection={<IconPlus size={14} />}
-            onClick={() => actions.createGroup("New group")}
-          >
-            New group
-          </Button>
         </Stack>
+      </Box>
+
+      <Box>
+        <Button
+          variant="subtle"
+          size="xs"
+          leftSection={<IconEdit size={14} />}
+          onClick={() => setEditOpen((v) => !v)}
+        >
+          {editOpen ? "Hide" : "Edit"} organization
+        </Button>
+        {editOpen && (
+          <Stack gap="md" mt="sm">
+            <Box>
+              <SectionLabel>Grouping</SectionLabel>
+              <SegmentedControl
+                value={groupingMode}
+                onChange={(v) => actions.applyGroupingMode(v as GroupingMode)}
+                data={[
+                  { label: "Recommended", value: "recommended" },
+                  { label: "Device labels", value: "device" },
+                  { label: "Parent folders", value: "folder" },
+                  { label: "Single group", value: "single" },
+                  { label: "Manual", value: "manual" },
+                ]}
+                mb="sm"
+              />
+              <Group gap="xs">
+                <Button
+                  size="xs"
+                  variant="light"
+                  leftSection={<IconRestore size={14} />}
+                  onClick={onResetToRecommended}
+                >
+                  Reset to recommended
+                </Button>
+              </Group>
+            </Box>
+
+            {consolidations.length > 0 && (
+              <Box>
+                <SectionLabel>Suggested merges</SectionLabel>
+                <Stack gap="xs">
+                  {consolidations.map((c) => (
+                    <Paper key={c.id} withBorder p="xs">
+                      <Group gap="xs" wrap="nowrap">
+                        <IconLink
+                          size={14}
+                          color="var(--mantine-color-violet-6)"
+                        />
+                        <Stack gap={0} style={{ flex: 1, minWidth: 0 }}>
+                          <Text size="xs" fw={600}>
+                            {c.rawLabels.join("  +  ")} → {c.name}
+                          </Text>
+                          <Text size="xs" c="dimmed">
+                            {c.evidence} · {c.memberKeys.length} record
+                            {c.memberKeys.length === 1 ? "" : "s"}
+                          </Text>
+                        </Stack>
+                        <Button
+                          size="xs"
+                          variant="light"
+                          color="violet"
+                          onClick={() => actions.consolidate(c)}
+                        >
+                          Merge
+                        </Button>
+                      </Group>
+                    </Paper>
+                  ))}
+                </Stack>
+              </Box>
+            )}
+
+            <Box>
+              <SectionLabel>Groups</SectionLabel>
+              <TextInput
+                size="xs"
+                placeholder="Search measurements…"
+                leftSection={<IconSearch size={14} />}
+                value={search}
+                onChange={(e) => setSearch(e.currentTarget.value)}
+                mb="xs"
+              />
+              {revealActive && (
+                <Group gap="xs" mb="xs">
+                  <Badge variant="light" color="yellow">
+                    Focusing on {revealSources?.size ?? 0} source file
+                    {(revealSources?.size ?? 0) === 1 ? "" : "s"}
+                  </Badge>
+                  <Button size="xs" variant="subtle" onClick={onClearReveal}>
+                    Clear focus
+                  </Button>
+                </Group>
+              )}
+              {selectedGroups.size > 0 && (
+                <Paper withBorder p="xs" mb="xs">
+                  <Group gap="xs" wrap="nowrap">
+                    <Text size="xs" fw={600}>
+                      {selectedGroups.size} group
+                      {selectedGroups.size === 1 ? "" : "s"} ·{" "}
+                      {selectedKeys.length} record
+                      {selectedKeys.length === 1 ? "" : "s"}
+                    </Text>
+                    <Select
+                      size="xs"
+                      style={{ flex: 1 }}
+                      placeholder="Move into…"
+                      searchable
+                      data={groups
+                        .filter((g) => !selectedGroups.has(g.id))
+                        .map((g) => ({
+                          value: g.id,
+                          label: g.name || "Unnamed group",
+                        }))}
+                      value={batchTarget}
+                      onChange={setBatchTarget}
+                    />
+                    <Button
+                      size="xs"
+                      variant="light"
+                      rightSection={<IconArrowRight size={14} />}
+                      disabled={!canBatchMove}
+                      onClick={doBatchMove}
+                    >
+                      Move
+                    </Button>
+                    <ActionIcon
+                      size="sm"
+                      variant="subtle"
+                      onClick={() => setSelectedGroups(new Set())}
+                      aria-label="Clear selection"
+                    >
+                      <IconTrash size={14} />
+                    </ActionIcon>
+                  </Group>
+                </Paper>
+              )}
+              <Stack gap="xs">
+                {groups.map((g) => {
+                  const isOpen = expanded.has(g.id)
+                  return (
+                    <Paper key={g.id} withBorder p="xs">
+                      <Group gap="xs" wrap="nowrap">
+                        <Checkbox
+                          size="xs"
+                          checked={selectedGroups.has(g.id)}
+                          onChange={() => toggleGroupSelection(g.id)}
+                          aria-label={`Select group ${g.name}`}
+                        />
+                        <ActionIcon
+                          size="sm"
+                          variant="subtle"
+                          onClick={() => toggle(g.id)}
+                          aria-label={
+                            isOpen ? "Collapse group" : "Expand group"
+                          }
+                        >
+                          {isOpen ? (
+                            <IconChevronDown size={14} />
+                          ) : (
+                            <IconChevronRight size={14} />
+                          )}
+                        </ActionIcon>
+                        <TextInput
+                          size="xs"
+                          style={{ flex: 1 }}
+                          value={g.name}
+                          onChange={(e) =>
+                            actions.renameGroup(g.id, e.currentTarget.value)
+                          }
+                        />
+                        <Badge size="sm" variant="light">
+                          {g.memberKeys.length}
+                        </Badge>
+                        {substrates.length > 0 && (
+                          <Select
+                            size="xs"
+                            w={170}
+                            placeholder="Substrate"
+                            clearable
+                            data={substrates.map((s) => ({
+                              value: s.id,
+                              label: s.name,
+                            }))}
+                            value={g.assignedSubstrateId ?? null}
+                            onChange={(v) => actions.setSubstrate(g.id, v)}
+                          />
+                        )}
+                        <Tooltip
+                          label="Remove group (members become unassigned)"
+                          withArrow
+                        >
+                          <ActionIcon
+                            size="sm"
+                            variant="subtle"
+                            color="red"
+                            onClick={() => actions.removeGroup(g.id)}
+                          >
+                            <IconTrash size={14} />
+                          </ActionIcon>
+                        </Tooltip>
+                      </Group>
+                      <Collapse in={isOpen}>
+                        <Stack gap={0} mt="xs">
+                          {visibleKeys(g.memberKeys).map(renderMeasurement)}
+                        </Stack>
+                      </Collapse>
+                    </Paper>
+                  )
+                })}
+                <Button
+                  size="xs"
+                  variant="light"
+                  leftSection={<IconPlus size={14} />}
+                  onClick={() => actions.createGroup("New group")}
+                >
+                  New group
+                </Button>
+              </Stack>
+            </Box>
+          </Stack>
+        )}
       </Box>
 
       {unassignedKeys.length > 0 && (

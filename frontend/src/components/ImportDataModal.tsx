@@ -10,9 +10,11 @@ import {
   type ConsolidationProposal,
   consolidationProposals,
   type GroupingMode,
+  groupLabel,
   measurementKey,
   type ProposedGroup,
   proposeGroups,
+  recommendOrganization,
 } from "@/lib/importGrouping"
 import { allFilePaths, buildTree } from "@/lib/importTree"
 import {
@@ -40,6 +42,12 @@ type FileWithPath = File & { webkitRelativePath?: string }
 
 function relativePaths(files: File[]): string[] {
   return files.map((f) => (f as FileWithPath).webkitRelativePath || f.name)
+}
+
+function sameKeys(a: Set<string>, b: Set<string>): boolean {
+  if (a.size !== b.size) return false
+  for (const k of a) if (!b.has(k)) return false
+  return true
 }
 
 /**
@@ -76,7 +84,7 @@ export function ImportDataModal({
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [selectedPaths, setSelectedPaths] = useState<Set<string>>(new Set())
-  const [groupingMode, setGroupingMode] = useState<GroupingMode>("device")
+  const [groupingMode, setGroupingMode] = useState<GroupingMode>("recommended")
   const [groups, setGroups] = useState<ProposedGroup[]>([])
   const [assignment, setAssignment] = useState<Map<string, string | null>>(
     new Map(),
@@ -92,6 +100,9 @@ export function ImportDataModal({
   const previewRequestIdRef = useRef(0)
   const importIdRef = useRef<string | null>(null)
   const createdExperimentIdRef = useRef<string | null>(null)
+  /** Measurement keys the current groups/assignment were built from — used to
+   *  detect selection changes so Back → Continue preserves edits. */
+  const organizedKeysRef = useRef<Set<string>>(new Set())
 
   // Preselect the current experiment when opened (e.g. via Results "Add Data");
   // otherwise default to a new experiment when none exist yet.
@@ -114,7 +125,7 @@ export function ImportDataModal({
     setParseResult(null)
     setError(null)
     setSelectedPaths(new Set())
-    setGroupingMode("device")
+    setGroupingMode("recommended")
     setGroups([])
     setAssignment(new Map())
     setHasManualEdits(false)
@@ -169,6 +180,10 @@ export function ImportDataModal({
     () => buildImportFindings(selectedMeasurements),
     [selectedMeasurements],
   )
+  const recommendation = useMemo(
+    () => recommendOrganization(selectedMeasurements),
+    [selectedMeasurements],
+  )
   const consolidations = useMemo(
     () => consolidationProposals(selectedMeasurements),
     [selectedMeasurements],
@@ -198,6 +213,15 @@ export function ImportDataModal({
       : null
   const destinationSubstrates = destination?.substrates ?? []
 
+  /** Apply the recommended organization (resets manual edits). */
+  const applyRecommended = () => {
+    setGroupingMode("recommended")
+    setGroups(recommendation.groups)
+    setAssignment(new Map(recommendation.assignment))
+    setHasManualEdits(false)
+    organizedKeysRef.current = new Set(selectedMeasurements.map(measurementKey))
+  }
+
   const doPropose = (mode: GroupingMode) => {
     const { groups: nextGroups, assignment: nextAssignment } = proposeGroups(
       selectedMeasurements,
@@ -207,6 +231,7 @@ export function ImportDataModal({
     setGroups(nextGroups)
     setAssignment(nextAssignment)
     setHasManualEdits(false)
+    organizedKeysRef.current = new Set(selectedMeasurements.map(measurementKey))
   }
 
   const applyGroupingMode = (mode: GroupingMode) => {
@@ -228,9 +253,79 @@ export function ImportDataModal({
     }
   }
 
+  /** Reconcile the existing organization with a changed selection: preserve
+   *  compatible groups/assignments, drop removed records, and assign newly
+   *  selected records by the current grouping mode (manual → unassigned). */
+  const reconcileOrganization = (nextKeys: Set<string>) => {
+    const kept: ProposedGroup[] = []
+    const nameToId = new Map<string, string>()
+    const nextAssign = new Map<string, string | null>()
+    for (const g of groups) {
+      const memberKeys = g.memberKeys.filter((k) => nextKeys.has(k))
+      if (memberKeys.length === 0) continue
+      kept.push({ ...g, memberKeys })
+      nameToId.set(g.name, g.id)
+      for (const k of memberKeys) nextAssign.set(k, g.id)
+    }
+    const result = [...kept]
+    const assigned = new Set(nextAssign.keys())
+    for (const m of selectedMeasurements) {
+      const key = measurementKey(m)
+      if (assigned.has(key)) continue
+      if (groupingMode === "manual") {
+        nextAssign.set(key, null)
+        continue
+      }
+      const label = groupLabel(m, groupingMode)
+      let gid = nameToId.get(label)
+      if (!gid) {
+        gid = crypto.randomUUID()
+        nameToId.set(label, gid)
+        result.push({
+          id: gid,
+          name: label,
+          memberKeys: [],
+          assignedSubstrateId: null,
+        })
+      }
+      const g = result.find((x) => x.id === gid)!
+      g.memberKeys.push(key)
+      nextAssign.set(key, gid)
+    }
+    setGroups(result)
+    setAssignment(nextAssign)
+    organizedKeysRef.current = nextKeys
+  }
+
   const enterOrganize = () => {
-    doPropose(groupingMode)
+    const nextKeys = new Set(selectedMeasurements.map(measurementKey))
+    if (groups.length === 0) {
+      applyRecommended()
+    } else if (!sameKeys(nextKeys, organizedKeysRef.current)) {
+      reconcileOrganization(nextKeys)
+    }
     setStep(2)
+  }
+
+  /** Restore the recommended organization, confirming before discarding edits. */
+  const resetToRecommended = () => {
+    if (groupingMode === "recommended" && !hasManualEdits) return
+    if (hasManualEdits) {
+      modals.openConfirmModal({
+        title: "Reset to recommended?",
+        children: (
+          <Text size="sm">
+            This discards your manual edits and restores the recommended
+            organization.
+          </Text>
+        ),
+        labels: { confirm: "Reset", cancel: "Keep my edits" },
+        confirmProps: { color: "orange" },
+        onConfirm: () => applyRecommended(),
+      })
+    } else {
+      applyRecommended()
+    }
   }
 
   const markEdited = () => setHasManualEdits(true)
@@ -666,8 +761,10 @@ export function ImportDataModal({
             experiments={experiments}
             substrates={destinationSubstrates}
             consolidations={actionableConsolidations}
+            ambiguities={recommendation.ambiguities}
             revealSources={revealSources}
             onClearReveal={() => setRevealSources(null)}
+            onResetToRecommended={resetToRecommended}
             actions={{
               applyGroupingMode,
               renameGroup,
@@ -734,7 +831,7 @@ export function ImportDataModal({
               }}
               disabled={!canContinue || importing}
             >
-              Continue
+              {step === 2 ? "Accept & continue" : "Continue"}
             </Button>
           )}
           {step === 3 && (

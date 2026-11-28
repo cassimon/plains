@@ -8,7 +8,13 @@ import {
   pairFindings,
   supportingFilesFor,
 } from "./importFindings"
-import { consolidationProposals, groupEvidence } from "./importGrouping"
+import {
+  consolidationProposals,
+  groupEvidence,
+  groupLabel,
+  recommendOrganization,
+  sampleLabel,
+} from "./importGrouping"
 import type { InventoryEntry, ServerMeasurement } from "./parseMeasurements"
 
 function m(over: Partial<ServerMeasurement> = {}): ServerMeasurement {
@@ -296,5 +302,49 @@ describe("groupEvidence (repeated acquisitions / runs / sequences)", () => {
     })
     const ev = groupEvidence([a, b])
     expect(ev.sequences).toEqual([1, 2])
+  })
+})
+
+describe("recommendOrganization (experimental grouping ≠ physical identity)", () => {
+  test("groups cells of one device into one experimental group, samples kept distinct", () => {
+    const a = m({ device: "ADDITIVE-1A", substrate_group: "" })
+    const b = m({
+      device: "ADDITIVE-1B",
+      substrate_group: "",
+      filename: "b.txt",
+      source: "b.txt",
+    })
+    const org = recommendOrganization([a, b])
+    expect(org.groups.length).toBe(1)
+    expect(org.groups[0].name).toBe("ADDITIVE")
+    expect(org.groups[0].memberKeys.length).toBe(2)
+    // Distinct physical samples preserved within the group.
+    expect(sampleLabel(a)).not.toBe(sampleLabel(b))
+    expect(org.ambiguities).toEqual([])
+  })
+
+  test("name collisions within a group become unresolved ambiguities", () => {
+    const a = m({
+      device: "REF 1-1A",
+      substrate_group: "",
+      filename: "a.txt",
+      source: "a.txt",
+    })
+    const b = m({
+      device: "REF_1_1A",
+      substrate_group: "",
+      filename: "b.txt",
+      source: "b.txt",
+    })
+    const org = recommendOrganization([a, b])
+    expect(org.groups.length).toBe(1)
+    expect(org.ambiguities.length).toBe(1)
+    expect(org.ambiguities[0].name).toBe("REF_1_1A")
+  })
+
+  test("groupLabel(recommended) uses the candidate device identity", () => {
+    expect(groupLabel(m({ device: "ADDITIVE-1A" }), "recommended")).toBe(
+      "ADDITIVE",
+    )
   })
 })

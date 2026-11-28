@@ -4,6 +4,7 @@
 
 import {
   acquisitionSequence,
+  candidateDeviceIdentity,
   type DeviceHierarchy,
   deviceHierarchy,
   normalizeSampleName,
@@ -15,7 +16,18 @@ export function measurementKey(m: ServerMeasurement): string {
   return `${m.source}|${m.direction ?? "?"}|${m.filename}`
 }
 
-export type GroupingMode = "device" | "folder" | "single" | "manual"
+/** The physical sample/device label a measurement carries (preserved verbatim —
+ *  never reduced to an experimental group). */
+export function sampleLabel(m: ServerMeasurement): string {
+  return m.device || m.substrate_group || m.filename
+}
+
+export type GroupingMode =
+  | "recommended"
+  | "device"
+  | "folder"
+  | "single"
+  | "manual"
 
 export type ProposedGroup = {
   id: string
@@ -36,6 +48,10 @@ function parentFolder(source: string): string {
 /** The grouping label a measurement would use under the given mode. */
 export function groupLabel(m: ServerMeasurement, mode: GroupingMode): string {
   switch (mode) {
+    case "recommended":
+      // Experimental group = candidate device base (LabFlow sampleHierarchy
+      // experiment). Distinct cells/samples stay distinct *within* the group.
+      return candidateDeviceIdentity(m) || sampleLabel(m)
     case "device":
       return m.substrate_group || m.device || m.filename
     case "folder":
@@ -206,4 +222,29 @@ export function groupEvidence(
     cells: [...cells].sort(),
     positions: [...positions].sort(),
   }
+}
+
+export type RecommendedOrganization = {
+  groups: ProposedGroup[]
+  assignment: Map<string, string | null>
+  /** Unresolved identity ambiguities (labels that normalize to one name). */
+  ambiguities: ConsolidationProposal[]
+}
+
+/** Compose the deterministic recognition functions into one recommended
+ *  organization: experimental groups keyed by candidate device identity, with
+ *  distinct sample/device labels preserved *within* each group, plus the
+ *  unresolved identity ambiguities (name collisions) that need a human look.
+ *
+ *  Experimental grouping is deliberately not physical identity: a shared
+ *  experimental group does not mean the cells/samples inside it are one
+ *  physical device. */
+export function recommendOrganization(
+  measurements: ServerMeasurement[],
+): RecommendedOrganization {
+  const { groups, assignment } = proposeGroups(measurements, "recommended")
+  const ambiguities = consolidationProposals(measurements).filter(
+    (p) => p.reason === "normalized-name",
+  )
+  return { groups, assignment, ambiguities }
 }
