@@ -164,6 +164,9 @@ export type ResolvedSolution = {
   commercialVolMl: number
   /** Some content could not be quantified, so the totals below are a lower bound. */
   incomplete: boolean
+  /** A solute's volume contribution could not be computed (missing density), so
+   *  `totalVolMl` underestimates the real as-prepared volume. */
+  volumeIncomplete: boolean
 }
 
 function addComponent(
@@ -202,6 +205,7 @@ export function resolveSolution(
     components: new Map(),
     commercialVolMl: 0,
     incomplete: false,
+    volumeIncomplete: false,
   }
   // A commercial product has a composition but no amounts and no volume: it is
   // only ever meaningful as the thing a dilution is made from.
@@ -236,7 +240,9 @@ export function resolveSolution(
     const massG = soluteMassG(s)
     if (mol === null) out.incomplete = true
     addComponent(out.components, s.name || "?", s.pubchemCid, mol, massG)
-    out.totalVolMl += soluteVolumeMl(s) ?? 0
+    const soluteVol = soluteVolumeMl(s)
+    if (soluteVol === null) out.volumeIncomplete = true
+    out.totalVolMl += soluteVol ?? 0
     if (massG === null) out.massG = null
     else if (out.massG !== null) out.massG += massG
   }
@@ -276,6 +282,7 @@ export function resolveSolution(
     if (sub.massG === null) out.massG = null
     else if (out.massG !== null) out.massG += sub.massG * fraction
     if (sub.incomplete) out.incomplete = true
+    if (sub.volumeIncomplete) out.volumeIncomplete = true
   }
 
   return out
@@ -325,7 +332,12 @@ export function concentrationSummary(
     name: "",
     molPerMlSolvent:
       mol !== null && solventBasisMl !== null ? mol / solventBasisMl : null,
-    molPerMlTotal: mol !== null && r.totalVolMl > 0 ? mol / r.totalVolMl : null,
+    // The total-volume basis is only a *known* value when the as-prepared
+    // volume is complete (every solute's volume contribution is accounted for).
+    molPerMlTotal:
+      mol !== null && r.totalVolMl > 0 && !r.volumeIncomplete
+        ? mol / r.totalVolMl
+        : null,
     wPercent:
       massG !== null && r.massG !== null && r.massG > 0
         ? (massG / r.massG) * 100

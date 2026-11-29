@@ -34,9 +34,11 @@ import {
   IconChevronRight,
   IconCopy,
   IconCpu,
+  IconDots,
   IconDownload,
   IconDroplet,
   IconLayersIntersect,
+  IconLayoutSidebar,
   IconPlayerPlay,
   IconPlus,
   IconRefresh,
@@ -4284,8 +4286,11 @@ function ResultingStacks({
 export function ProcessesPage() {
   const navigate = useNavigate()
   // Below md (992px) the process list sidebar collapses into a compact selector
-  // so the scientific editor keeps most of the viewport.
+  // so the scientific editor keeps most of the viewport. Above md the user can
+  // still collapse it manually.
   const isDesktopSidebar = useMediaQuery("(min-width: 62em)")
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
+  const showSidebar = isDesktopSidebar && !sidebarCollapsed
 
   const {
     experiments,
@@ -6037,7 +6042,7 @@ export function ProcessesPage() {
     <Box
       style={{
         display: "grid",
-        gridTemplateColumns: isDesktopSidebar
+        gridTemplateColumns: showSidebar
           ? "minmax(0, 250px) minmax(0, 1fr)"
           : "minmax(0, 1fr)",
         height: "100%",
@@ -6051,7 +6056,7 @@ export function ProcessesPage() {
         style={{
           borderRight:
             "1px solid light-dark(var(--mantine-color-gray-3), var(--mantine-color-dark-4))",
-          display: isDesktopSidebar ? undefined : "none",
+          display: showSidebar ? undefined : "none",
         }}
       >
         <Stack gap="md" style={{ height: "100%" }}>
@@ -6438,7 +6443,7 @@ export function ProcessesPage() {
           <>
             {/* Header */}
             <Group justify="space-between" p="md" pb={0} wrap="wrap">
-              {!isDesktopSidebar && (
+              {!showSidebar && (
                 <NativeSelect
                   aria-label="Select process"
                   size="sm"
@@ -6450,6 +6455,52 @@ export function ProcessesPage() {
                   }))}
                   style={{ minWidth: 200, flex: 1 }}
                 />
+              )}
+              {isDesktopSidebar && (
+                <ActionIcon
+                  variant="subtle"
+                  color="gray"
+                  onClick={() => setSidebarCollapsed((v) => !v)}
+                  aria-label={
+                    sidebarCollapsed ? "Show process list" : "Hide process list"
+                  }
+                >
+                  <IconLayoutSidebar size={18} />
+                </ActionIcon>
+              )}
+              {!showSidebar && (
+                <Menu shadow="md" width={200} position="bottom-start">
+                  <Menu.Target>
+                    <ActionIcon
+                      variant="subtle"
+                      color="gray"
+                      aria-label="Process actions"
+                    >
+                      <IconDots size={18} />
+                    </ActionIcon>
+                  </Menu.Target>
+                  <Menu.Dropdown>
+                    <Menu.Item
+                      leftSection={<IconPlus size={14} />}
+                      onClick={handleCreateProcess}
+                    >
+                      New process
+                    </Menu.Item>
+                    <Menu.Item
+                      leftSection={<IconCopy size={14} />}
+                      onClick={() => handleCopyProcess(selectedProcess)}
+                    >
+                      Copy process
+                    </Menu.Item>
+                    <Menu.Item
+                      color="red"
+                      leftSection={<IconTrash size={14} />}
+                      onClick={() => handleDeleteProcess(selectedProcess.id)}
+                    >
+                      Delete process
+                    </Menu.Item>
+                  </Menu.Dropdown>
+                </Menu>
               )}
               <TextInput
                 ref={processNameInputRef}

@@ -2688,41 +2688,7 @@ function SolutionCard({
                         {/* Header row: field labels (left) + solo Total volume
                             cell that caps the ratio column (right). */}
                         <Group gap="xs" wrap="nowrap" align="flex-end" mb={4}>
-                          <Box style={{ flex: 1, minWidth: 0 }}>
-                            {recipe.solvents.length > 0 && (
-                              <Group
-                                gap="xs"
-                                style={{ paddingLeft: 20 }}
-                                wrap="nowrap"
-                              >
-                                <Text size="xs" c="dimmed" style={{ flex: 2 }}>
-                                  Name
-                                </Text>
-                                <Text
-                                  size="xs"
-                                  c="dimmed"
-                                  style={{ width: 110 }}
-                                >
-                                  PubChem CID
-                                </Text>
-                                <Text
-                                  size="xs"
-                                  c="dimmed"
-                                  style={{ width: 80 }}
-                                >
-                                  ρ (g/mL)
-                                </Text>
-                                <Text
-                                  size="xs"
-                                  c="dimmed"
-                                  style={{ width: 80 }}
-                                >
-                                  M (g/mol)
-                                </Text>
-                                <Box style={{ width: 24 }} />
-                              </Group>
-                            )}
-                          </Box>
+                          <Box style={{ flex: 1, minWidth: 0 }} />
                           {!recipe.isCommercial && (
                             <Box
                               style={{
@@ -2860,6 +2826,7 @@ function SolutionCard({
                                     </Group>
                                     <NumberInput
                                       size="xs"
+                                      label="ρ (g/mL)"
                                       value={s.density ?? ""}
                                       placeholder="—"
                                       min={0}
@@ -2870,10 +2837,11 @@ function SolutionCard({
                                             v !== "" ? Number(v) : undefined,
                                         })
                                       }
-                                      style={{ width: 80 }}
+                                      style={{ width: 90 }}
                                     />
                                     <NumberInput
                                       size="xs"
+                                      label="M (g/mol)"
                                       value={s.molarMass ?? ""}
                                       placeholder="—"
                                       min={0}
@@ -2884,7 +2852,7 @@ function SolutionCard({
                                             v !== "" ? Number(v) : undefined,
                                         })
                                       }
-                                      style={{ width: 80 }}
+                                      style={{ width: 90 }}
                                     />
                                     <ActionIcon
                                       size="xs"
@@ -3048,43 +3016,6 @@ function SolutionCard({
                     </Text>
                   ) : (
                     <Stack gap={4}>
-                      {recipe.solutes.length > 0 && (
-                        <Group gap="xs" style={{ paddingLeft: 20 }}>
-                          <Text size="xs" c="dimmed" style={{ flex: 2 }}>
-                            Name
-                          </Text>
-                          <Text size="xs" c="dimmed" style={{ width: 110 }}>
-                            PubChem CID
-                          </Text>
-                          {!recipe.isCommercial && (
-                            <>
-                              <Text
-                                size="xs"
-                                c="blue.6"
-                                fw={600}
-                                style={{ width: 80 }}
-                              >
-                                Amount ★
-                              </Text>
-                              <Text
-                                size="xs"
-                                c="blue.6"
-                                fw={600}
-                                style={{ width: 60 }}
-                              >
-                                Unit ★
-                              </Text>
-                            </>
-                          )}
-                          <Text size="xs" c="dimmed" style={{ width: 80 }}>
-                            ρ (g/mL)
-                          </Text>
-                          <Text size="xs" c="dimmed" style={{ width: 80 }}>
-                            M (g/mol)
-                          </Text>
-                          <Box style={{ width: 24 }} />
-                        </Group>
-                      )}
                       {recipe.solutes.map((s) => (
                         <Group key={s.id} gap="xs" align="center" wrap="wrap">
                           <ColorDot
@@ -3148,6 +3079,7 @@ function SolutionCard({
                             <>
                               <NumberInput
                                 size="xs"
+                                label="Amount"
                                 value={s.amount !== "" ? Number(s.amount) : ""}
                                 placeholder="0"
                                 min={0}
@@ -3157,7 +3089,7 @@ function SolutionCard({
                                     amount: v !== "" ? String(v) : "",
                                   })
                                 }
-                                style={{ width: 80 }}
+                                style={{ width: 90 }}
                                 styles={{
                                   input: {
                                     borderColor: "var(--mantine-color-blue-4)",
@@ -3167,6 +3099,7 @@ function SolutionCard({
                               />
                               <NativeSelect
                                 size="xs"
+                                label="Unit"
                                 value={s.unit}
                                 onChange={(e) =>
                                   updateSolute(s.id, {
@@ -3175,7 +3108,7 @@ function SolutionCard({
                                   })
                                 }
                                 data={SOLUTE_UNITS as unknown as string[]}
-                                style={{ width: 60 }}
+                                style={{ width: 70 }}
                                 styles={{
                                   input: {
                                     borderColor: "var(--mantine-color-blue-4)",
@@ -3187,6 +3120,7 @@ function SolutionCard({
                           )}
                           <NumberInput
                             size="xs"
+                            label="ρ (g/mL)"
                             value={s.density ?? ""}
                             placeholder="—"
                             min={0}
@@ -3196,10 +3130,11 @@ function SolutionCard({
                                 density: v !== "" ? Number(v) : undefined,
                               })
                             }
-                            style={{ width: 80 }}
+                            style={{ width: 90 }}
                           />
                           <NumberInput
                             size="xs"
+                            label="M (g/mol)"
                             value={s.molarMass ?? ""}
                             placeholder="—"
                             min={0}
@@ -3209,7 +3144,7 @@ function SolutionCard({
                                 molarMass: v !== "" ? Number(v) : undefined,
                               })
                             }
-                            style={{ width: 80 }}
+                            style={{ width: 90 }}
                           />
                           <ActionIcon
                             size="xs"

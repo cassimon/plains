@@ -22,6 +22,7 @@ import {
   IconChevronDown,
   IconCloudUpload,
   IconHelp,
+  IconLayoutSidebar,
   IconLogout,
   IconMoon,
   IconSettings,
@@ -75,6 +76,8 @@ export function AppLayout() {
   const location = useLocation()
   const [helpOpen, setHelpOpen] = useState(false)
   const [navbarOpened, { toggle: toggleNavbar, close: closeNavbar }] =
+    useDisclosure(false)
+  const [desktopNavCollapsed, { toggle: toggleDesktopNav }] =
     useDisclosure(false)
   const { colorScheme, toggleColorScheme } = useMantineColorScheme()
   const {
@@ -210,7 +213,10 @@ export function AppLayout() {
       navbar={{
         width: rem(208),
         breakpoint: "md",
-        collapsed: { mobile: !navbarOpened },
+        collapsed: {
+          mobile: !navbarOpened,
+          desktop: desktopNavCollapsed,
+        },
       }}
       padding="md"
     >
@@ -229,6 +235,17 @@ export function AppLayout() {
             size="sm"
             aria-label="Toggle navigation"
           />
+          <ActionIcon
+            visibleFrom="md"
+            variant="subtle"
+            color="gray"
+            onClick={toggleDesktopNav}
+            aria-label={
+              desktopNavCollapsed ? "Expand navigation" : "Collapse navigation"
+            }
+          >
+            <IconLayoutSidebar size={18} />
+          </ActionIcon>
           {/* Critical "File Upload" status — centered between path and login.
               Renders nothing (and takes no layout space) when no flow is active.
               When idle on the Organization view, the same slot shows the
@@ -266,7 +283,12 @@ export function AppLayout() {
               )
             )}
           </div>
-          <Group gap={4} align="center">
+          <Group
+            gap={4}
+            align="center"
+            wrap="nowrap"
+            style={{ flex: 1, minWidth: 0, overflow: "hidden" }}
+          >
             {/* Plane name — click navigates to org and deselects collection */}
             <UnstyledButton
               onClick={() => {
@@ -449,7 +471,7 @@ export function AppLayout() {
                   <Avatar size="sm" radius="xl">
                     {initials}
                   </Avatar>
-                  <Stack gap={0} visibleFrom="sm">
+                  <Stack gap={0} visibleFrom="md">
                     <Text size="sm" fw={500} lh={1.2}>
                       {user?.full_name || user?.email || "Loading…"}
                     </Text>

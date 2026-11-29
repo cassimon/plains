@@ -184,3 +184,41 @@ describe("scaleRecipe (proportional rescaling)", () => {
     expect(scaleRecipe(r, Number.NaN)).toBe(r)
   })
 })
+
+describe("missing density → estimated total-volume molarity is not known", () => {
+  test("solvent-basis molarity stays known, total-basis is null", () => {
+    const r = recipe({
+      id: "a",
+      totalSolventVolumeMl: "1",
+      solvents: [solvent({ name: "DMF", density: 1.0 })],
+      // PbI2 weighed in mg with a molar mass but NO density: its volume
+      // contribution is unknowable, so the as-prepared (total) volume is an
+      // underestimate and must not be presented as a known molarity.
+      solutes: [
+        solute({ name: "PbI2", amount: "461", unit: "mg", molarMass: 461 }),
+      ],
+    })
+    const s = concentrationSummary(r, [r])
+    expect(s.entries[0].molPerMlSolvent! * 1000).toBeCloseTo(1.0, 6)
+    expect(s.entries[0].molPerMlTotal).toBeNull()
+  })
+
+  test("with density present the total-basis molarity is known", () => {
+    const r = recipe({
+      id: "a",
+      totalSolventVolumeMl: "1",
+      solvents: [solvent({ name: "DMF", density: 1.0 })],
+      solutes: [
+        solute({
+          name: "PbI2",
+          amount: "461",
+          unit: "mg",
+          molarMass: 461,
+          density: 6.16,
+        }),
+      ],
+    })
+    const s = concentrationSummary(r, [r])
+    expect(s.entries[0].molPerMlTotal).not.toBeNull()
+  })
+})

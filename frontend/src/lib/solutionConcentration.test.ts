@@ -48,10 +48,28 @@ const totalMolarity = (s: ReturnType<typeof concentrationSummary>) =>
   s.total?.molPerMlTotal === null || s.total == null
     ? null
     : s.total.molPerMlTotal * 1000
-const totalPbX2Molarity = (s: ReturnType<typeof concentrationSummary>) =>
-  s.totalPbX2?.molPerMlTotal === null || s.totalPbX2 == null
+
+// Solvent-basis molarity — the "known" concentration basis that does not depend
+// on solute density.
+const solventMolarity = (
+  s: ReturnType<typeof concentrationSummary>,
+  name: string,
+) => {
+  const e = s.entries.find((x) => x.name === name)
+  return e?.molPerMlSolvent === null || e === undefined
     ? null
-    : s.totalPbX2.molPerMlTotal * 1000
+    : e.molPerMlSolvent * 1000
+}
+const totalSolventMolarity = (s: ReturnType<typeof concentrationSummary>) =>
+  s.total?.molPerMlSolvent === null || s.total == null
+    ? null
+    : s.total.molPerMlSolvent * 1000
+const totalPbX2SolventMolarity = (
+  s: ReturnType<typeof concentrationSummary>,
+) =>
+  s.totalPbX2?.molPerMlSolvent === null || s.totalPbX2 == null
+    ? null
+    : s.totalPbX2.molPerMlSolvent * 1000
 
 describe("single solute", () => {
   // 461 mg PbI2 (M = 461 g/mol) = 1 mmol, in 1 mL DMF. PbI2 density 6.16 g/mL
@@ -142,7 +160,7 @@ describe("stock solution", () => {
   })
 
   test("moles are scaled by the fraction of stock taken", () => {
-    expect(molarity(s, "PbI2")!).toBeCloseTo(250, 6)
+    expect(solventMolarity(s, "PbI2")!).toBeCloseTo(250, 6)
   })
 
   test("solvent basis includes the solvent carried in by the stock", () => {
@@ -173,11 +191,11 @@ describe("multi-solute total", () => {
   const s = concentrationSummary(r, [r])
 
   test("total is the sum of the components", () => {
-    expect(totalMolarity(s)!).toBeCloseTo(
-      molarity(s, "PbI2")! + molarity(s, "MAI")!,
+    expect(totalSolventMolarity(s)!).toBeCloseTo(
+      solventMolarity(s, "PbI2")! + solventMolarity(s, "MAI")!,
       9,
     )
-    expect(totalMolarity(s)!).toBeCloseTo(4, 6)
+    expect(totalSolventMolarity(s)!).toBeCloseTo(4, 6)
   })
 
   test("total %w/w is the sum of the component %w/w", () => {
@@ -201,8 +219,11 @@ describe("PbX2 total", () => {
   const s = concentrationSummary(r, [r])
 
   test("counts only the lead halide, not the organic salt", () => {
-    expect(totalPbX2Molarity(s)!).toBeCloseTo(1, 6)
-    expect(totalPbX2Molarity(s)!).not.toBeCloseTo(totalMolarity(s)!, 6)
+    expect(totalPbX2SolventMolarity(s)!).toBeCloseTo(1, 6)
+    expect(totalPbX2SolventMolarity(s)!).not.toBeCloseTo(
+      totalSolventMolarity(s)!,
+      6,
+    )
   })
 
   test("is labelled 'Total (PbX2)'", () => {
@@ -231,7 +252,7 @@ describe("PbX2 total", () => {
       ],
     })
     const sMixed = concentrationSummary(mixed, [mixed])
-    expect(totalPbX2Molarity(sMixed)!).toBeCloseTo(1, 6)
+    expect(totalPbX2SolventMolarity(sMixed)!).toBeCloseTo(1, 6)
   })
 
   test("recognizes a lead halide via pubchemCid even with a nonstandard name", () => {
@@ -250,7 +271,7 @@ describe("PbX2 total", () => {
       ],
     })
     const s2 = concentrationSummary(r2, [r2])
-    expect(totalPbX2Molarity(s2)!).toBeCloseTo(1, 6)
+    expect(totalPbX2SolventMolarity(s2)!).toBeCloseTo(1, 6)
   })
 
   test("no lead halide present → totalPbX2 is null", () => {
@@ -313,10 +334,11 @@ describe("commercial solutions", () => {
       addedSolutions: [{ recipeId: "c", volumeMl: "1" }],
     })
     const s = concentrationSummary(mix, [commercial, mix])
-    // 5 mL total (the solute has no density, so it adds no volume)
-    expect(molarity(s, "X")!).toBeCloseTo(1, 6)
-    // solvent basis is unknowable: the commercial mL is of unknown solvent content
-    expect(s.entries[0].molPerMlSolvent).toBeNull()
+    // No density → the solute's volume contribution is unknown, so the
+    // total-basis molarity is not presented as a known value (and the entry,
+    // which has no known basis at all, is dropped).
+    expect(molarity(s, "X")).toBeNull()
+    expect(s.entries).toEqual([])
     expect(s.dilution!.factor).toBeCloseTo(5, 6)
   })
 })
