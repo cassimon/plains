@@ -35,7 +35,10 @@ import type {
 } from "../lib/solutionConcentration"
 import {
   concentrationSummary,
+  scaleRecipe,
+  soluteMassMgFromMolarity,
   soluteVolumeMl,
+  solventVolumesMl,
 } from "../lib/solutionConcentration"
 import { deriveStockVolumes } from "../lib/stockSolutions"
 import type {
@@ -589,6 +592,29 @@ const SOLUTION_TYPE_OPTIONS = [
   "other",
 ] as const
 
+/** Short, factual descriptions of each chemistry category, shown as tooltips —
+ *  no compatibility or fabrication guidance is invented here. */
+const SOLUTION_TYPE_DESCRIPTIONS: Record<
+  (typeof SOLUTION_TYPE_OPTIONS)[number],
+  string
+> = {
+  "n-type (ETL)": "Electron-transport layer material (e.g. SnO₂, TiO₂, C₆₀).",
+  "p-type (HTL)": "Hole-transport layer material (e.g. Spiro-OMeTAD, PTAA).",
+  "perovskite precursor":
+    "Precursor salts used to form the perovskite film (e.g. PbI₂, MAI, FAI).",
+  solvent: "A pure solvent with no functional solute.",
+  additive:
+    "A minor component added to tune processing, morphology or stability.",
+  "passivation agent/layer":
+    "A surface passivation or interface-modifying layer.",
+  "conductor (contact)": "A conductive contact or electrode material.",
+  encapsulant: "An encapsulation or barrier material.",
+  "semiconductor (i)": "An intrinsic (undoped) semiconductor material.",
+  molecule: "A small-molecule material.",
+  polymer: "A polymeric material.",
+  other: "Any other material or solution type.",
+}
+
 /**
  * "Add solution" button whose dropdown lists all types on hover, so a solution
  * can be created with its type already set. Mantine v7 lacks `Menu.Sub`, so the
@@ -598,17 +624,19 @@ const SOLUTION_TYPE_OPTIONS = [
 function AddSolutionMenu({
   label,
   color,
+  hint,
   onAdd,
 }: {
   label: string
   color?: string
+  hint?: string
   onAdd: (type?: string) => void
 }) {
   const [opened, setOpened] = useState(false)
   return (
     <Menu
       shadow="md"
-      width={200}
+      width={260}
       opened={opened}
       onChange={setOpened}
       closeOnItemClick={false}
@@ -619,6 +647,7 @@ function AddSolutionMenu({
           size="xs"
           variant="subtle"
           color={color}
+          title={hint}
           leftSection={<IconPlus size={14} />}
         >
           {label}
@@ -629,6 +658,7 @@ function AddSolutionMenu({
         {SOLUTION_TYPE_OPTIONS.map((t) => (
           <Menu.Item
             key={t}
+            title={SOLUTION_TYPE_DESCRIPTIONS[t]}
             onClick={() => {
               setOpened(false)
               onAdd(t)
@@ -1851,6 +1881,11 @@ function SolutionCard({
   const [stockOpen, setStockOpen] = useState(
     (recipe.addedSolutions?.length ?? 0) > 0,
   )
+  // Assisted preparation (inverse: concentration → amount) + recipe rescaling.
+  const [prepSoluteId, setPrepSoluteId] = useState<string | null>(null)
+  const [prepTargetM, setPrepTargetM] = useState("")
+  const [scaleTarget, setScaleTarget] = useState("")
+  const [prepAidsOpen, setPrepAidsOpen] = useState(false)
 
   const update = (patch: Partial<ProcessSolutionRecipe>) =>
     onUpdate({ ...recipe, ...patch })
@@ -2007,6 +2042,25 @@ function SolutionCard({
     setNewSolutionId("")
   }
 
+  // Assisted preparation: write the proposed mass back into the solute's amount
+  // field (explicit confirm — the amount-based workflow and units are unchanged).
+  const applyPrepMass = (massMg: number) => {
+    if (!prepSolute) return
+    update({
+      solutes: recipe.solutes.map((s) =>
+        s.id === prepSolute.id
+          ? { ...s, amount: String(Number(massMg.toFixed(3))), unit: "mg" }
+          : s,
+      ),
+    })
+  }
+
+  // Scale the whole recipe by a factor derived from the requested total volume.
+  const applyScale = (factor: number) => {
+    update(scaleRecipe(recipe, factor))
+    setScaleTarget("")
+  }
+
   // Recipes that can be added (other recipes in this process, not self)
   const availableToAdd = allRecipes.filter(
     (r) =>
@@ -2018,6 +2072,28 @@ function SolutionCard({
   const combinedTotalMl = solventTotalNum + stockTotalNum
 
   const concentrations = concentrationSummary(recipe, allRecipes)
+  const solventVols = solventVolumesMl(recipe)
+
+  // Assisted preparation — inverse calculation on the solvent-volume basis.
+  const prepSolute = recipe.solutes.find((s) => s.id === prepSoluteId) ?? null
+  const prepSolventMl = Number(recipe.totalSolventVolumeMl) || 0
+  const prepTargetNum = Number(prepTargetM) || 0
+  const hasStocks = (recipe.addedSolutions?.length ?? 0) > 0
+  const prepMassMg = prepSolute?.molarMass
+    ? soluteMassMgFromMolarity(
+        prepTargetNum,
+        prepSolventMl,
+        prepSolute.molarMass,
+      )
+    : null
+
+  // Rescaling — proportional factor from the requested total solvent volume.
+  const scaleCurrentTotal = Number(recipe.totalSolventVolumeMl) || 0
+  const scaleTargetNum = Number(scaleTarget) || 0
+  const scaleFactor =
+    scaleCurrentTotal > 0 && scaleTargetNum > 0
+      ? scaleTargetNum / scaleCurrentTotal
+      : null
 
   const solventSummary = recipe.solvents.map((s) => s.name || "?").join(":")
   const ratioSummary = recipe.solvents.map((s) => s.volumeRatio).join(":")
@@ -2107,11 +2183,17 @@ function SolutionCard({
             {solventLine}
             {solutesSummary ? ` · ${solutesSummary}` : ""}
           </Text>
-          {!isComplete && (
-            <Text size="xs" c="orange.7" fw={500} truncate>
-              {missingItems.join(" · ")}
-            </Text>
-          )}
+          {/* Validation hint — always rendered at a fixed height so completing
+              the card (typing a name/amount) never shifts the editor below. */}
+          <Text
+            size="xs"
+            c="orange.7"
+            fw={500}
+            truncate
+            style={{ minHeight: 18 }}
+          >
+            {!isComplete ? missingItems.join(" · ") : ""}
+          </Text>
         </Box>
 
         {/* Inline delete confirmation */}
@@ -2156,7 +2238,7 @@ function SolutionCard({
           }}
           onClick={(e) => e.stopPropagation()}
         >
-          <Group align="flex-start" gap="md" wrap="nowrap">
+          <Group align="flex-start" gap="md" wrap="wrap">
             <VialWidget
               solvents={recipe.solvents}
               solutes={recipe.solutes}
@@ -2174,13 +2256,13 @@ function SolutionCard({
             <Box style={{ flex: 1, minWidth: 0 }}>
               <Stack gap="md">
                 {/* Name + type + volume */}
-                <Group gap="sm" wrap="nowrap">
+                <Group gap="sm" wrap="wrap">
                   <TextInput
                     label="Solution name"
                     placeholder="e.g. Perovskite precursor"
                     value={recipe.name}
                     onChange={(e) => update({ name: e.currentTarget.value })}
-                    style={{ flex: 2 }}
+                    style={{ flex: 2, minWidth: 160 }}
                   />
                   <NativeSelect
                     label="Type"
@@ -2207,9 +2289,21 @@ function SolutionCard({
                     }}
                   />
                 </Group>
+                {recipe.type &&
+                  SOLUTION_TYPE_DESCRIPTIONS[
+                    recipe.type as keyof typeof SOLUTION_TYPE_DESCRIPTIONS
+                  ] && (
+                    <Text size="xs" c="dimmed">
+                      {
+                        SOLUTION_TYPE_DESCRIPTIONS[
+                          recipe.type as keyof typeof SOLUTION_TYPE_DESCRIPTIONS
+                        ]
+                      }
+                    </Text>
+                  )}
 
                 {/* Handling notes */}
-                <Group gap="sm" wrap="nowrap" align="flex-start">
+                <Group gap="sm" wrap="wrap" align="flex-start">
                   <Textarea
                     label="Handling (Preparation)"
                     placeholder="e.g. prepare in N₂ glovebox, keep away from moisture"
@@ -2236,7 +2330,7 @@ function SolutionCard({
 
                 {/* Commercial-only fields */}
                 {recipe.isCommercial && (
-                  <Group gap="sm" wrap="nowrap">
+                  <Group gap="sm" wrap="wrap">
                     <TextInput
                       label="Commercial name"
                       placeholder="e.g. Clevios PH1000"
@@ -2308,6 +2402,16 @@ function SolutionCard({
                           <Text size="sm" fw={600}>
                             Add Stock Solutions
                           </Text>
+                          <Tooltip
+                            label="Mix in another solution defined in this process by volume; its solutes and solvent are folded into this solution's concentration."
+                            withArrow
+                            multiline
+                            maw={300}
+                          >
+                            <Text size="xs" c="dimmed">
+                              (mix a previously defined solution)
+                            </Text>
+                          </Tooltip>
                           {addedSolutions.length > 0 && (
                             <Badge size="xs" color="grape" variant="light">
                               {addedSolutions.length}
@@ -2690,7 +2794,7 @@ function SolutionCard({
                                 wrap="nowrap"
                               >
                                 <Box style={{ flex: 1, minWidth: 0 }}>
-                                  <Group gap="xs" align="center" wrap="nowrap">
+                                  <Group gap="xs" align="center" wrap="wrap">
                                     <ColorDot
                                       color={s.color}
                                       onChange={(c) =>
@@ -2706,7 +2810,7 @@ function SolutionCard({
                                           name: e.currentTarget.value,
                                         })
                                       }
-                                      style={{ flex: 2 }}
+                                      style={{ flex: 2, minWidth: 140 }}
                                     />
                                     <Group
                                       gap={2}
@@ -2844,6 +2948,26 @@ function SolutionCard({
                                         },
                                       }}
                                     />
+                                    {solventVols[idx]?.volumeMl != null && (
+                                      <Tooltip
+                                        label="Individual volume derived from the total and this solvent's ratio."
+                                        withArrow
+                                      >
+                                        <Text
+                                          size="10px"
+                                          c="dimmed"
+                                          ta="center"
+                                          mt={2}
+                                        >
+                                          {Number(
+                                            solventVols[idx].volumeMl!.toFixed(
+                                              3,
+                                            ),
+                                          )}{" "}
+                                          mL
+                                        </Text>
+                                      </Tooltip>
+                                    )}
                                   </Box>
                                 )}
                               </Group>
@@ -2962,7 +3086,7 @@ function SolutionCard({
                         </Group>
                       )}
                       {recipe.solutes.map((s) => (
-                        <Group key={s.id} gap="xs" align="center" wrap="nowrap">
+                        <Group key={s.id} gap="xs" align="center" wrap="wrap">
                           <ColorDot
                             color={s.color}
                             onChange={(c) => updateSolute(s.id, { color: c })}
@@ -2976,7 +3100,7 @@ function SolutionCard({
                                 name: e.currentTarget.value,
                               })
                             }
-                            style={{ flex: 2 }}
+                            style={{ flex: 2, minWidth: 140 }}
                           />
                           <Group gap={2} style={{ width: 110 }} wrap="nowrap">
                             <TextInput
@@ -3140,6 +3264,135 @@ function SolutionCard({
       {(concentrations.entries.length > 0 || concentrations.dilution) && (
         <ConcentrationBar summary={concentrations} />
       )}
+
+      {/* Preparation aids: inverse concentration → amount, and proportional
+          recipe rescaling. Both write back only on explicit confirmation and
+          never alter the amount-based workflow or its units. */}
+      {!recipe.isCommercial && (
+        <Box
+          p="xs"
+          style={{
+            borderTop:
+              "1px solid light-dark(var(--mantine-color-gray-3), var(--mantine-color-dark-4))",
+            background:
+              "light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-6))",
+          }}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <Button
+            size="xs"
+            variant="subtle"
+            color="gray"
+            leftSection={
+              prepAidsOpen ? (
+                <IconChevronDown size={14} />
+              ) : (
+                <IconChevronRight size={14} />
+              )
+            }
+            onClick={() => setPrepAidsOpen((v) => !v)}
+          >
+            Preparation aids
+          </Button>
+          <Collapse in={prepAidsOpen}>
+            <Stack gap="md" mt="xs">
+              <Box>
+                <Text size="xs" fw={600} c="dimmed">
+                  Assisted preparation
+                </Text>
+                <Group gap="xs" align="flex-end" wrap="wrap" mt={4}>
+                  <NativeSelect
+                    size="xs"
+                    w={170}
+                    value={prepSoluteId ?? ""}
+                    onChange={(e) =>
+                      setPrepSoluteId(e.currentTarget.value || null)
+                    }
+                    data={[
+                      { label: "Solute…", value: "", disabled: true },
+                      ...recipe.solutes.map((s) => ({
+                        label: s.name || "Unnamed solute",
+                        value: s.id,
+                      })),
+                    ]}
+                  />
+                  <NumberInput
+                    size="xs"
+                    w={110}
+                    label="Target (M)"
+                    placeholder="e.g. 1.45"
+                    min={0}
+                    value={prepTargetM}
+                    onChange={(v) => setPrepTargetM(v === "" ? "" : String(v))}
+                  />
+                  {prepSolute?.molarMass ? (
+                    prepMassMg != null && prepMassMg > 0 ? (
+                      <Button
+                        size="xs"
+                        onClick={() => applyPrepMass(prepMassMg)}
+                      >
+                        Apply {Number(prepMassMg.toFixed(3))} mg
+                      </Button>
+                    ) : (
+                      <Text size="xs" c="dimmed">
+                        enter a target concentration
+                      </Text>
+                    )
+                  ) : prepSolute ? (
+                    <Text size="xs" c="orange.7">
+                      molecular weight missing
+                    </Text>
+                  ) : null}
+                </Group>
+                <Text size="xs" c="dimmed" mt={2}>
+                  Solvent-volume basis (
+                  {prepSolventMl > 0 ? `${prepSolventMl} mL` : "—"}) — not the
+                  final solution volume.
+                  {hasStocks &&
+                    " Stock solutions contribute solvent, so this basis includes them."}
+                </Text>
+              </Box>
+
+              <Box>
+                <Text size="xs" fw={600} c="dimmed">
+                  Scale recipe
+                </Text>
+                <Group gap="xs" align="flex-end" wrap="wrap" mt={4}>
+                  <NumberInput
+                    size="xs"
+                    w={130}
+                    label="New total (mL)"
+                    placeholder="e.g. 2"
+                    min={0}
+                    value={scaleTarget}
+                    onChange={(v) => setScaleTarget(v === "" ? "" : String(v))}
+                  />
+                  {scaleFactor != null &&
+                    scaleFactor > 0 &&
+                    scaleFactor !== 1 && (
+                      <Button
+                        size="xs"
+                        variant="light"
+                        onClick={() => applyScale(scaleFactor)}
+                      >
+                        Apply ×{Number(scaleFactor.toFixed(3))}
+                      </Button>
+                    )}
+                  {scaleFactor === 1 && (
+                    <Text size="xs" c="dimmed">
+                      unchanged
+                    </Text>
+                  )}
+                </Group>
+                <Text size="xs" c="dimmed" mt={2}>
+                  Scales solvents, solutes and stock volumes proportionally;
+                  ratios and concentrations are preserved.
+                </Text>
+              </Box>
+            </Stack>
+          </Collapse>
+        </Box>
+      )}
     </Box>
   )
 }
@@ -3177,7 +3430,10 @@ export function ChemistryTab({
       id: crypto.randomUUID(),
       name: "",
       type: type || undefined,
-      totalSolventVolumeMl: "1",
+      // Empty until a solvent is added — a new recipe has no volume, so seeding
+      // "1" here would make the total-volume summary claim 1.00 mL for an
+      // empty solution. The first added solvent seeds the total instead.
+      totalSolventVolumeMl: "",
       solvents: [],
       solutes: [],
     }
@@ -3191,7 +3447,7 @@ export function ChemistryTab({
       name: "",
       type: type || undefined,
       isCommercial: true,
-      totalSolventVolumeMl: "1",
+      totalSolventVolumeMl: "",
       solvents: [],
       solutes: [],
     }
@@ -3425,9 +3681,14 @@ export function ChemistryTab({
             solutes, and volumes.
           </Text>
           <Group gap="sm" justify="center" wrap="wrap">
-            <AddSolutionMenu label="Custom Solution" onAdd={addRecipe} />
+            <AddSolutionMenu
+              label="Custom Solution"
+              hint="A lab solution you prepare from weighed solutes and solvents."
+              onAdd={addRecipe}
+            />
             <AddSolutionMenu
               label="Commercial Solution"
+              hint="A purchased product of known composition but unknown amounts, tracked for dilution."
               color="violet"
               onAdd={addCommercialRecipe}
             />
@@ -3436,6 +3697,7 @@ export function ChemistryTab({
                 leftSection={<IconPlus size={16} />}
                 variant="light"
                 color="teal"
+                title="Copy a solution recipe from another process."
                 onClick={openImport}
               >
                 Import Solution
@@ -3467,9 +3729,14 @@ export function ChemistryTab({
       ))}
       <Divider />
       <Group wrap="wrap">
-        <AddSolutionMenu label="Custom Solution" onAdd={addRecipe} />
+        <AddSolutionMenu
+          label="Custom Solution"
+          hint="A lab solution you prepare from weighed solutes and solvents."
+          onAdd={addRecipe}
+        />
         <AddSolutionMenu
           label="Commercial Solution / Dispersion"
+          hint="A purchased product of known composition but unknown amounts, tracked for dilution."
           color="violet"
           onAdd={addCommercialRecipe}
         />
@@ -3478,6 +3745,7 @@ export function ChemistryTab({
           variant="subtle"
           color="teal"
           leftSection={<IconPlus size={14} />}
+          title="Copy a solution recipe from another process."
           onClick={openImport}
           disabled={collectionOptions.length === 0}
         >

@@ -3,6 +3,7 @@ import {
   AppShell,
   Avatar,
   Badge,
+  Burger,
   ColorSwatch,
   Divider,
   Group,
@@ -15,6 +16,7 @@ import {
   UnstyledButton,
   useMantineColorScheme,
 } from "@mantine/core"
+import { useDisclosure } from "@mantine/hooks"
 import { modals } from "@mantine/modals"
 import {
   IconChevronDown,
@@ -72,6 +74,8 @@ export function AppLayout() {
   const navigate = useNavigate()
   const location = useLocation()
   const [helpOpen, setHelpOpen] = useState(false)
+  const [navbarOpened, { toggle: toggleNavbar, close: closeNavbar }] =
+    useDisclosure(false)
   const { colorScheme, toggleColorScheme } = useMantineColorScheme()
   const {
     planes,
@@ -203,7 +207,11 @@ export function AppLayout() {
   return (
     <AppShell
       header={{ height: 60 }}
-      navbar={{ width: rem(208), breakpoint: "sm" }}
+      navbar={{
+        width: rem(208),
+        breakpoint: "md",
+        collapsed: { mobile: !navbarOpened },
+      }}
       padding="md"
     >
       <AppShell.Header>
@@ -211,8 +219,16 @@ export function AppLayout() {
           h="100%"
           px="md"
           justify="space-between"
+          wrap="nowrap"
           style={{ position: "relative" }}
         >
+          <Burger
+            opened={navbarOpened}
+            onClick={toggleNavbar}
+            hiddenFrom="md"
+            size="sm"
+            aria-label="Toggle navigation"
+          />
           {/* Critical "File Upload" status — centered between path and login.
               Renders nothing (and takes no layout space) when no flow is active.
               When idle on the Organization view, the same slot shows the
@@ -257,9 +273,14 @@ export function AppLayout() {
                 navigate({ to: "/organization" })
                 setActiveCollectionId(null)
               }}
-              style={{ display: "flex", alignItems: "center" }}
+              style={{
+                display: "flex",
+                alignItems: "center",
+                minWidth: 0,
+                maxWidth: "28vw",
+              }}
             >
-              <Text fw={600} size="lg">
+              <Text fw={600} size="lg" truncate>
                 {activePlane?.name ?? "General"}
               </Text>
             </UnstyledButton>
@@ -323,15 +344,17 @@ export function AppLayout() {
                 <Text
                   fw={600}
                   size="lg"
+                  truncate
                   c={activeCollection ? undefined : "dimmed"}
-                  style={
-                    activeCollection
+                  style={{
+                    maxWidth: "24vw",
+                    ...(activeCollection
                       ? {
                           borderLeft: `3px solid ${accentColor}`,
                           paddingLeft: 8,
                         }
-                      : undefined
-                  }
+                      : undefined),
+                  }}
                 >
                   {activeCollection?.name ?? "No Collection"}
                 </Text>
@@ -398,7 +421,7 @@ export function AppLayout() {
                     }}
                   />
                 )}
-                <Text fw={600} size="lg">
+                <Text fw={600} size="lg" truncate maw="24vw">
                   {entityName}
                 </Text>
               </>
@@ -531,7 +554,10 @@ export function AppLayout() {
                 return (
                   <UnstyledButton
                     key={page.value}
-                    onClick={() => navigate({ to: page.value })}
+                    onClick={() => {
+                      navigate({ to: page.value })
+                      closeNavbar()
+                    }}
                     aria-label={page.label}
                     style={{
                       display: "flex",
@@ -587,7 +613,10 @@ export function AppLayout() {
                   }
                   size="lg"
                   radius="md"
-                  onClick={() => navigate({ to: "/trash" })}
+                  onClick={() => {
+                    navigate({ to: "/trash" })
+                    closeNavbar()
+                  }}
                   aria-label="Trash"
                   style={{
                     width: rem(48),

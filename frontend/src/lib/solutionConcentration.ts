@@ -1,5 +1,98 @@
 import type { ProcessSolute, ProcessSolutionRecipe } from "../store/AppContext"
 
+// ── Individual solvent volumes ────────────────────────────────────────────────
+
+export type SolventVolume = {
+  id: string
+  name: string
+  /** Individual volume (mL) from total × ratio/Σratio; null when it can't be
+   *  determined (missing/zero/invalid total or ratios). */
+  volumeMl: number | null
+}
+
+/** Each solvent's individual volume, derived from the recipe's single total
+ *  solvent volume and the per-solvent volume ratios. Equivalent ratios give the
+ *  same volumes: for 1 mL and DMF:DMSO = 9:1 (or 0.9:0.1), the result is 0.9 mL
+ *  and 0.1 mL. Returns null volumes (never fabricated zeros) for invalid input. */
+export function solventVolumesMl(
+  recipe: ProcessSolutionRecipe,
+): SolventVolume[] {
+  const total = Number(recipe.totalSolventVolumeMl)
+  const ratioSum = recipe.solvents.reduce((s, v) => s + (v.volumeRatio || 0), 0)
+  const valid = Number.isFinite(total) && total > 0 && ratioSum > 0
+  return recipe.solvents.map((s) => ({
+    id: s.id,
+    name: s.name || "?",
+    volumeMl: valid ? (total * (s.volumeRatio || 0)) / ratioSum : null,
+  }))
+}
+
+// ── Inverse solute preparation (concentration → amount) ───────────────────────
+
+/** Proposed solute mass (mg) for a target molarity on a *solvent-volume* basis.
+ *
+ *   mass_mg = concentration (mol/L) × solvent_volume (mL) × molar_mass (g/mol)
+ *
+ * This deliberately uses the solvent volume, not the final solution volume: the
+ * two differ by the volume the solutes themselves occupy. Returns null when any
+ * input is missing/non-finite or the volume/molar mass is not positive. */
+export function soluteMassMgFromMolarity(
+  concentrationMolPerL: number | null | undefined,
+  solventVolumeMl: number | null | undefined,
+  molarMassGPerMol: number | null | undefined,
+): number | null {
+  if (
+    concentrationMolPerL == null ||
+    solventVolumeMl == null ||
+    molarMassGPerMol == null
+  )
+    return null
+  if (
+    !Number.isFinite(concentrationMolPerL) ||
+    !Number.isFinite(solventVolumeMl) ||
+    !Number.isFinite(molarMassGPerMol)
+  )
+    return null
+  if (concentrationMolPerL < 0 || solventVolumeMl <= 0 || molarMassGPerMol <= 0)
+    return null
+  return concentrationMolPerL * solventVolumeMl * molarMassGPerMol
+}
+
+// ── Recipe rescaling ──────────────────────────────────────────────────────────
+
+function scaleAmountStr(amount: string, factor: number): string {
+  const n = Number(amount)
+  if (!amount || !Number.isFinite(n) || n === 0) return amount
+  return String(n * factor)
+}
+
+/** A proportionally rescaled copy of a recipe. Scales the solvent total, the
+ *  stock-solution total and every solute amount by `factor`, leaving all ratios
+ *  (solvent and stock) unchanged, which preserves concentrations and relative
+ *  solvent composition. Solute units and all material properties are preserved. */
+export function scaleRecipe(
+  recipe: ProcessSolutionRecipe,
+  factor: number,
+): ProcessSolutionRecipe {
+  if (!Number.isFinite(factor) || factor <= 0) return recipe
+  return {
+    ...recipe,
+    totalSolventVolumeMl: scaleAmountStr(recipe.totalSolventVolumeMl, factor),
+    totalStockSolutionVolumeMl:
+      recipe.totalStockSolutionVolumeMl != null
+        ? scaleAmountStr(recipe.totalStockSolutionVolumeMl, factor)
+        : recipe.totalStockSolutionVolumeMl,
+    solutes: recipe.solutes.map((s) => ({
+      ...s,
+      amount: scaleAmountStr(s.amount, factor),
+    })),
+    addedSolutions: recipe.addedSolutions?.map((e) => ({
+      ...e,
+      volumeMl: scaleAmountStr(e.volumeMl, factor),
+    })),
+  }
+}
+
 // ── Volume / mole helpers ─────────────────────────────────────────────────────
 
 export function soluteVolumeMl(s: ProcessSolute): number | null {

@@ -23,6 +23,7 @@ import {
   TextInput,
   Tooltip,
 } from "@mantine/core"
+import { useMediaQuery } from "@mantine/hooks"
 import { modals } from "@mantine/modals"
 import {
   IconArrowBackUp,
@@ -52,8 +53,8 @@ import {
   DryingMethodInput,
   summariseQuenchingValue,
 } from "@/components/QuenchingModal"
-import type { CollectionConfirmParams } from "@/components/SelectCollectionModal"
 import { SectionLabel } from "@/components/SectionLabel"
+import type { CollectionConfirmParams } from "@/components/SelectCollectionModal"
 import { autoResolveCollection } from "@/lib/autoResolveCollection"
 import { exportProcessProtocolAsPdf } from "@/lib/processExport"
 import type { StackDivergence } from "@/lib/stackDivergence"
@@ -4282,6 +4283,9 @@ function ResultingStacks({
 
 export function ProcessesPage() {
   const navigate = useNavigate()
+  // Below md (992px) the process list sidebar collapses into a compact selector
+  // so the scientific editor keeps most of the viewport.
+  const isDesktopSidebar = useMediaQuery("(min-width: 62em)")
 
   const {
     experiments,
@@ -6033,17 +6037,21 @@ export function ProcessesPage() {
     <Box
       style={{
         display: "grid",
-        gridTemplateColumns: "250px 1fr",
+        gridTemplateColumns: isDesktopSidebar
+          ? "minmax(0, 250px) minmax(0, 1fr)"
+          : "minmax(0, 1fr)",
         height: "100%",
       }}
     >
-      {/* Left Sidebar: Process List */}
+      {/* Left Sidebar: Process List (hidden below md via CSS — a compact
+          selector takes its place in the editor header). */}
       <Paper
         p="md"
         radius={0}
         style={{
           borderRight:
             "1px solid light-dark(var(--mantine-color-gray-3), var(--mantine-color-dark-4))",
+          display: isDesktopSidebar ? undefined : "none",
         }}
       >
         <Stack gap="md" style={{ height: "100%" }}>
@@ -6429,13 +6437,26 @@ export function ProcessesPage() {
         {selectedProcess ? (
           <>
             {/* Header */}
-            <Group justify="space-between" p="md" pb={0}>
+            <Group justify="space-between" p="md" pb={0} wrap="wrap">
+              {!isDesktopSidebar && (
+                <NativeSelect
+                  aria-label="Select process"
+                  size="sm"
+                  value={selectedProcess.id}
+                  onChange={(e) => selectProcess(e.currentTarget.value)}
+                  data={processes.map((p) => ({
+                    value: p.id,
+                    label: p.name || "Unnamed process",
+                  }))}
+                  style={{ minWidth: 200, flex: 1 }}
+                />
+              )}
               <TextInput
                 ref={processNameInputRef}
                 placeholder="Process name"
                 value={selectedProcess.name}
                 onChange={(e) => handleUpdateProcessName(e.currentTarget.value)}
-                style={{ flex: 1 }}
+                style={{ flex: 1, minWidth: 160 }}
               />
               <Group gap="xs">
                 <Button
