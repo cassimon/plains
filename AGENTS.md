@@ -262,9 +262,9 @@ Rules for every UI change:
   dependencies without clear necessity.
 - Reuse shared components (e.g. `components/Common/PageHeader`, `components/Common/DataTable`)
   instead of duplicating common controls.
-- Theme is driven by `components/theme-provider.tsx` (`vite-ui-theme`, `.dark` class) for the
-  shadcn area; the Mantine color scheme is currently separate (deferred synchronization — see the
-  guide). Do not add another theme library.
+- Theme is driven by `components/theme-provider.tsx` (`vite-ui-theme`, `.dark` class) as the
+  single preference; Mantine follows it via `forceColorScheme` in `routes/_gui.tsx`. Do not add
+  another theme library or a second persistence key.
 - Preserve visual and functional behavior; verify after any UI change (unit tests, type-check,
   build) and distinguish source-level from visual verification.
 

@@ -52,21 +52,25 @@ inconsistencies (theme, toasts), and never migrate one area to the other's libra
 ## 4. Design tokens and themes
 
 - **shadcn/Tailwind tokens** are defined in `frontend/src/index.css` (Tailwind v4, `@theme inline`,
-  oklch variables). Primary is teal (`--primary: oklch(0.5982 0.10687 182.47)`); dark mode is
-  driven by the `.dark` class on `<html>`.
-- **Mantine theme** is `frontend/src/gui/theme.ts` (currently `createTheme({})`, Mantine default
-  blue). Mantine uses its own `--mantine-color-*` variables, independent of the shadcn tokens.
-- **Theme preference (shadcn area)**: `components/theme-provider.tsx` stores `vite-ui-theme`
-  (`"light" | "dark" | "system"`) and toggles the `.dark`/`.light` class on `<html>`. `main.tsx`
-  mounts it with `defaultTheme="dark"`. `components/Common/Appearance.tsx` exposes the toggle.
-- **Theme preference (scientific area)**: Mantine's own color scheme
-  (`useMantineColorScheme` / `toggleColorScheme` in `AppLayout.tsx`), persisted by Mantine's
-  default `localStorageColorSchemeManager` under `mantine-color-scheme-value` (default `light`).
-
-> **Known, intentionally deferred decision**: the two theme systems are not yet synchronized
-> (they have different storage keys and different defaults). See the deferred item in
-> `workbench/TODO.md`. Do **not** add a third theme library; do **not** use `forceColorScheme`
-> to paper over this without resolving the default-theme product decision.
+  oklch variables). Primary is the blue accent (`--primary: oklch(0.626 0.164 250.3)`, matching
+  Mantine blue-6 `#228be6`); dark mode is driven by the `.dark` class on `<html>`.
+- **Mantine theme** is `frontend/src/gui/theme.ts` (`createTheme({ primaryColor: "blue" })`).
+  Mantine uses its own `--mantine-color-*` variables, whose blue-6 (`#228be6`) is the shared
+  accent aligned with the shadcn `--primary`.
+- **Theme preference (single source of truth)**: `components/theme-provider.tsx` stores
+  `vite-ui-theme` (`"light" | "dark" | "system"`) and toggles the `.dark`/`.light` class on
+  `<html>`. `main.tsx` mounts it with `defaultTheme="light"`; the legacy Mantine key
+  (`mantine-color-scheme-value`) is migrated once on first load when no explicit preference
+  exists. If `vite-ui-theme` is already present it wins; the legacy key is only consulted when no
+  explicit preference exists. `components/Common/Appearance.tsx` (Settings) exposes the
+  three-way toggle.
+- **shadcn pages need an unlayered `body` rule** in `index.css`: Mantine's global
+  stylesheet is unlayered and would otherwise force a light body on `_layout`/auth even in dark
+  mode (Tailwind's layered base rule loses to it). Keep that rule when editing the tokens.
+- **Mantine follows the shadcn preference**: `routes/_gui.tsx` passes the resolved light/dark
+  value as `forceColorScheme`, so Mantine re-renders with the current preference and never writes
+  its own storage. `AppLayout.tsx` routes the header toggle through `useTheme().setTheme`. There
+  is no circular sync and no second persistence key.
 
 - Sonner toasts follow the shadcn theme via `components/ui/sonner.tsx` (`useTheme` from
   `components/theme-provider`).

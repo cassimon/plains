@@ -28,14 +28,34 @@ const initialState: ThemeProviderState = {
 
 const ThemeProviderContext = createContext<ThemeProviderState>(initialState)
 
+// Legacy key used by Mantine's default `localStorageColorSchemeManager` before
+// the two theme systems were unified. Migrated once so an existing scientific
+// GUI preference is not lost when the shadcn provider becomes authoritative.
+const LEGACY_MANTINE_KEY = "mantine-color-scheme-value"
+
+function getInitialTheme(storageKey: string, defaultTheme: Theme): Theme {
+  const stored = localStorage.getItem(storageKey)
+  if (stored === "light" || stored === "dark" || stored === "system") {
+    return stored
+  }
+  // One-time migration: a legacy Mantine colour-scheme preference (light/dark)
+  // becomes the authoritative preference when no explicit one exists yet.
+  const mantine = localStorage.getItem(LEGACY_MANTINE_KEY)
+  if (mantine === "light" || mantine === "dark") {
+    localStorage.setItem(storageKey, mantine)
+    return mantine
+  }
+  return defaultTheme
+}
+
 export function ThemeProvider({
   children,
-  defaultTheme = "system",
+  defaultTheme = "light",
   storageKey = "vite-ui-theme",
   ...props
 }: ThemeProviderProps) {
-  const [theme, setTheme] = useState<Theme>(
-    () => (localStorage.getItem(storageKey) as Theme) || defaultTheme,
+  const [theme, setTheme] = useState<Theme>(() =>
+    getInitialTheme(storageKey, defaultTheme),
   )
 
   const getResolvedTheme = useCallback((theme: Theme): "dark" | "light" => {

@@ -14,7 +14,6 @@ import {
   Text,
   Tooltip,
   UnstyledButton,
-  useMantineColorScheme,
 } from "@mantine/core"
 import { useDisclosure } from "@mantine/hooks"
 import { modals } from "@mantine/modals"
@@ -32,6 +31,7 @@ import {
 } from "@tabler/icons-react"
 import { Outlet, useLocation, useNavigate } from "@tanstack/react-router"
 import { Fragment, useEffect, useMemo, useState } from "react"
+import { useTheme } from "@/components/theme-provider"
 import useAuth from "@/hooks/useAuth"
 import {
   type CanvasCollectionElement,
@@ -79,7 +79,9 @@ export function AppLayout() {
     useDisclosure(false)
   const [desktopNavCollapsed, { toggle: toggleDesktopNav }] =
     useDisclosure(false)
-  const { colorScheme, toggleColorScheme } = useMantineColorScheme()
+  // The header toggle writes to the authoritative shadcn preference; Mantine
+  // follows its resolved value via `forceColorScheme` in `routes/_gui.tsx`.
+  const { resolvedTheme, setTheme } = useTheme()
   const {
     planes,
     activeCollectionId,
@@ -453,10 +455,12 @@ export function AppLayout() {
             <ActionIcon
               variant="default"
               size="lg"
-              onClick={() => toggleColorScheme()}
+              onClick={() =>
+                setTheme(resolvedTheme === "dark" ? "light" : "dark")
+              }
               aria-label="Toggle color scheme"
             >
-              {colorScheme === "dark" ? (
+              {resolvedTheme === "dark" ? (
                 <IconSun size={18} />
               ) : (
                 <IconMoon size={18} />

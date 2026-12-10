@@ -3,6 +3,7 @@ import { ModalsProvider } from "@mantine/modals"
 import { Notifications } from "@mantine/notifications"
 import { createFileRoute } from "@tanstack/react-router"
 import { AppLayout } from "@/components/AppLayout"
+import { useTheme } from "@/components/theme-provider"
 import { theme } from "@/gui/theme"
 import { ensureAuthenticated } from "@/lib/auth"
 import { AppProvider } from "@/store/AppContext"
@@ -13,8 +14,14 @@ export const Route = createFileRoute("/_gui")({
 })
 
 function GuiLayout() {
+  const { resolvedTheme } = useTheme()
+
   return (
-    <MantineProvider theme={theme}>
+    // `forceColorScheme` makes Mantine follow the authoritative shadcn preference
+    // (already resolved from light/dark/system) on every render, without Mantine's
+    // own storage manager. Mantine never writes `mantine-color-scheme-value`, so
+    // the legacy key cannot re-assert itself against `vite-ui-theme`.
+    <MantineProvider theme={theme} forceColorScheme={resolvedTheme}>
       {/* Renders Mantine `notifications.show(...)` toasts — without this the
           upload-flow warnings (e.g. "Upload already in progress") fire into the
           void. zIndex sits above modals (1000) so warnings stay visible. */}
