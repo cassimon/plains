@@ -84,7 +84,7 @@ def get_bulk_state(session: SessionDep, current_user: CurrentUser) -> Any:
     trashed_planes = trashed_ids(session, current_user, "plane")
     plane_stmt = (
         select(Plane)
-        .outerjoin(PlaneShare, Plane.id == PlaneShare.plane_id)
+        .outerjoin(PlaneShare, col(Plane.id) == col(PlaneShare.plane_id))
         .where(or_(Plane.owner_id == uid, PlaneShare.user_id == uid))
         .distinct()
     )

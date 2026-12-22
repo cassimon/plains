@@ -74,6 +74,10 @@ export type Body_nomad_discard_uploaded_archive = {
     archive_path: string;
 };
 
+export type Body_nomad_prepare_imported_archive = {
+    experiment_id: string;
+};
+
 export type Body_nomad_preview_metadata_from_archive = {
     archive_path: string;
 };
@@ -83,6 +87,25 @@ export type Body_nomad_upload_to_nomad_endpoint = {
     archive_path?: (string | null);
     existing_upload_id?: (string | null);
     files?: (Array<((Blob | File))> | null);
+};
+
+export type Body_zip_explorer_import_measurement_sources = {
+    experiment_id: string;
+    import_id: string;
+    files?: Array<((Blob | File))>;
+    paths?: Array<(string)>;
+    selected_paths?: Array<(string)>;
+};
+
+export type Body_zip_explorer_inspect_zip_archive = {
+    file: (Blob | File);
+};
+
+export type Body_zip_explorer_parse_measurement_files = {
+    files?: Array<((Blob | File))>;
+    archive_path?: (string | null);
+    stage?: boolean;
+    paths?: Array<(string)>;
 };
 
 /**
@@ -97,6 +120,16 @@ export type BulkStateResponse = {
     analyses: Array<AnalysisPublic>;
     planes: Array<PlanePublic>;
     folders?: Array<PlaneFolderPublic>;
+};
+
+export type CorrectionIn = {
+    measurement_id: string;
+    operation: string;
+    field?: (string | null);
+    factor?: (number | null);
+    value?: (string | null);
+    reason: string;
+    request_id?: (string | null);
 };
 
 export type DataCollectionCreate = {
@@ -349,6 +382,13 @@ export type LabMaterialPublic = {
     plane_id?: (string | null);
     id: string;
     owner_id: string;
+    molecular_formula?: (string | null);
+    iupac_name?: (string | null);
+    smiles?: (string | null);
+    inchi?: (string | null);
+    inchi_key?: (string | null);
+    pubchem_name?: (string | null);
+    monoisotopic_mass?: (number | null);
     created_at?: (string | null);
 };
 
@@ -385,6 +425,9 @@ export type LabSolutionCreate = {
     creation_time?: (string | null);
     notes?: (string | null);
     plane_id?: (string | null);
+    inventory_label?: (string | null);
+    total_volume_ml?: (number | null);
+    source_recipe_id?: (string | null);
     id?: string;
     components?: Array<SolutionComponentCreate>;
 };
@@ -397,6 +440,9 @@ export type LabSolutionPublic = {
     creation_time?: (string | null);
     notes?: (string | null);
     plane_id?: (string | null);
+    inventory_label?: (string | null);
+    total_volume_ml?: (number | null);
+    source_recipe_id?: (string | null);
     id: string;
     owner_id: string;
     created_at?: (string | null);
@@ -416,6 +462,9 @@ export type LabSolutionUpdate = {
     creation_time?: (string | null);
     notes?: (string | null);
     plane_id?: (string | null);
+    inventory_label?: (string | null);
+    total_volume_ml?: (number | null);
+    source_recipe_id?: (string | null);
 };
 
 export type LabSubstrateCreate = {
@@ -444,6 +493,19 @@ export type LabSubstratePublic = {
     id: string;
 };
 
+export type MeasurementCorrectionPublic = {
+    measurement_id: string;
+    field: string;
+    operation: string;
+    previous_value?: (string | null);
+    new_value?: (string | null);
+    reason: string;
+    actor_email: string;
+    request_id?: (string | null);
+    id: string;
+    created_at?: (string | null);
+};
+
 export type MeasurementFileCreate = {
     filename: string;
     file_type: string;
@@ -456,9 +518,27 @@ export type MeasurementFileCreate = {
     voc?: (number | null);
     jsc?: (number | null);
     ff?: (number | null);
+    vmpp?: (number | null);
+    jmpp?: (number | null);
+    pmpp?: (number | null);
+    rs?: (number | null);
+    rsh?: (number | null);
+    curve?: (Array<{
+    [key: string]: unknown;
+}> | null);
+    corrected_fields?: (Array<(string)> | null);
     illumination_intensity?: (number | null);
     measurement_date?: (string | null);
     measurement_user?: (string | null);
+    device_group_id?: (string | null);
+    direction?: (string | null);
+    in_summary?: (boolean | null);
+    batch?: (string | null);
+    substrate_group?: (string | null);
+    source_file_id?: (string | null);
+    source_record_locator?: (string | null);
+    local_only?: (boolean | null);
+    excluded?: boolean;
     id?: string;
 };
 
@@ -474,9 +554,27 @@ export type MeasurementFilePublic = {
     voc?: (number | null);
     jsc?: (number | null);
     ff?: (number | null);
+    vmpp?: (number | null);
+    jmpp?: (number | null);
+    pmpp?: (number | null);
+    rs?: (number | null);
+    rsh?: (number | null);
+    curve?: (Array<{
+    [key: string]: unknown;
+}> | null);
+    corrected_fields?: (Array<(string)> | null);
     illumination_intensity?: (number | null);
     measurement_date?: (string | null);
     measurement_user?: (string | null);
+    device_group_id?: (string | null);
+    direction?: (string | null);
+    in_summary?: (boolean | null);
+    batch?: (string | null);
+    substrate_group?: (string | null);
+    source_file_id?: (string | null);
+    source_record_locator?: (string | null);
+    local_only?: (boolean | null);
+    excluded?: boolean;
     id: string;
 };
 
@@ -1256,6 +1354,12 @@ export type ExperimentsReplaceExperimentSubstratesData = {
 
 export type ExperimentsReplaceExperimentSubstratesResponse = (Array<LabSubstratePublic>);
 
+export type ExportExportExperimentZipData = {
+    experimentId: string;
+};
+
+export type ExportExportExperimentZipResponse = (unknown);
+
 export type LoginLoginAccessTokenData = {
     formData: Body_login_login_access_token;
 };
@@ -1295,6 +1399,20 @@ export type MaterialsDeleteMaterialData = {
 };
 
 export type MaterialsDeleteMaterialResponse = (unknown);
+
+export type MaterialsEnrichMaterialsFromPubchemData = {
+    force?: boolean;
+};
+
+export type MaterialsEnrichMaterialsFromPubchemResponse = (unknown);
+
+export type NomadPrepareImportedArchiveData = {
+    formData: Body_nomad_prepare_imported_archive;
+};
+
+export type NomadPrepareImportedArchiveResponse = ({
+    [key: string]: unknown;
+});
 
 export type NomadGetNomadConfigResponse = (NomadConfigResponse);
 
@@ -1730,12 +1848,32 @@ export type ResultsReplaceMeasurementFilesData = {
 
 export type ResultsReplaceMeasurementFilesResponse = (Array<MeasurementFilePublic>);
 
+export type ResultsDeleteMeasurementFileData = {
+    fileId: string;
+    id: string;
+};
+
+export type ResultsDeleteMeasurementFileResponse = (unknown);
+
 export type ResultsReplaceDeviceGroupsData = {
     id: string;
     requestBody: Array<DeviceGroupCreate>;
 };
 
 export type ResultsReplaceDeviceGroupsResponse = (Array<DeviceGroupPublic>);
+
+export type ResultsApplyMeasurementCorrectionData = {
+    id: string;
+    requestBody: CorrectionIn;
+};
+
+export type ResultsApplyMeasurementCorrectionResponse = (MeasurementCorrectionPublic);
+
+export type ResultsListMeasurementCorrectionsData = {
+    id: string;
+};
+
+export type ResultsListMeasurementCorrectionsResponse = (Array<MeasurementCorrectionPublic>);
 
 export type SolutionsReadSolutionsData = {
     limit?: number;
@@ -1863,3 +2001,41 @@ export type UtilsTestEmailData = {
 export type UtilsTestEmailResponse = (Message);
 
 export type UtilsHealthCheckResponse = (boolean);
+
+export type ZipExplorerInspectZipArchiveData = {
+    formData: Body_zip_explorer_inspect_zip_archive;
+};
+
+export type ZipExplorerInspectZipArchiveResponse = ({
+    [key: string]: unknown;
+});
+
+export type ZipExplorerParseMeasurementFilesData = {
+    formData?: Body_zip_explorer_parse_measurement_files;
+};
+
+export type ZipExplorerParseMeasurementFilesResponse = ({
+    [key: string]: unknown;
+});
+
+export type ZipExplorerImportMeasurementSourcesData = {
+    formData: Body_zip_explorer_import_measurement_sources;
+};
+
+export type ZipExplorerImportMeasurementSourcesResponse = ({
+    [key: string]: unknown;
+});
+
+export type ZipExplorerListExperimentSourcesData = {
+    experimentId: string;
+};
+
+export type ZipExplorerListExperimentSourcesResponse = ({
+    [key: string]: unknown;
+});
+
+export type ZipExplorerDownloadSourceFileData = {
+    sourceId: string;
+};
+
+export type ZipExplorerDownloadSourceFileResponse = (unknown);

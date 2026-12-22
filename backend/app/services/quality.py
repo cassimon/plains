@@ -9,6 +9,7 @@ negative efficiency).
 """
 
 import math
+from typing import Any, TypeGuard
 
 # Contextual (typical perovskite) ranges — warnings only, never exclusions.
 # LabFlow's ranges are consulted critically: these are NOT universal validity
@@ -19,11 +20,11 @@ _FF_MAX_TYPICAL = 90.0  # %
 _PCE_MAX_TYPICAL = 40.0  # %
 
 
-def _finite(v: float | None) -> bool:
+def _finite(v: float | None) -> TypeGuard[float]:
     return v is not None and math.isfinite(v)
 
 
-def quality_findings(m: dict) -> list[dict]:
+def quality_findings(m: dict[str, Any]) -> list[dict[str, Any]]:
     """Return deterministic findings for a single measurement.
 
     ``m`` is a plain dict with at least ``file_type`` and the JV metrics
@@ -34,9 +35,9 @@ def quality_findings(m: dict) -> list[dict]:
     if file_type != "JV":
         return []
 
-    findings: list[dict] = []
+    findings: list[dict[str, Any]] = []
 
-    def add(severity: str, metric: str, message: str, value) -> None:
+    def add(severity: str, metric: str, message: str, value: float | None) -> None:
         findings.append(
             {"severity": severity, "metric": metric, "message": message, "value": value}
         )
@@ -85,7 +86,9 @@ def quality_findings(m: dict) -> list[dict]:
     return findings
 
 
-def summary(findings_by_measurement: list[list[dict]]) -> dict:
+def summary(
+    findings_by_measurement: list[list[dict[str, Any]]],
+) -> dict[str, int | dict[str, int]]:
     """Aggregate per-measurement findings into a compact summary."""
     total = 0
     by_severity: dict[str, int] = {}

@@ -23,7 +23,7 @@ import uuid
 import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, TypedDict, cast
 
 import httpx
 
@@ -74,6 +74,12 @@ class NomadUploadError(Exception):
     """Raised when NOMAD upload fails."""
 
     pass
+
+
+class _ComponentBucket(TypedDict):
+    supplier: set[str]
+    purity: set[str]
+    amounts: list[str]
 
 
 class NomadAuthError(Exception):
@@ -145,7 +151,7 @@ def get_nomad_token(username: str | None = None, password: str | None = None) ->
                     f"NOMAD authentication failed: {response.status_code}"
                 )
 
-            token_data = response.json()
+            token_data: dict[str, str] = response.json()
             return token_data.get("access_token", "")
 
     except httpx.RequestError as e:
@@ -192,7 +198,8 @@ def create_secure_zip(
     Args:
         files: List of (filename, file_content_bytes) tuples
         metadata_files: Optional list of (filename, yaml_content) for NOMAD metadata
-        archive_name: Optional custom archive name (auto-generated if not provided)
+        archive_name: Optional readable name prefix (auto-generated if not provided).
+                      Always use the returned path; a unique suffix is appended.
         target_dir: Optional directory to write into (defaults to TEMP_UPLOAD_DIR)
 
     Returns:
@@ -205,22 +212,43 @@ def create_secure_zip(
     if not archive_name:
         archive_name = f"upload_{uuid.uuid4().hex[:8]}_{datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')}.zip"
 
-    zip_path = target_dir / archive_name
+    # NamedTemporaryFile atomically creates a new file (O_EXCL), retrying name
+    # collisions. Write through its open handle: never reopen a candidate path
+    # in truncating mode. This also covers identical caller-supplied names.
+    destination = tempfile.NamedTemporaryFile(
+        mode="w+b",
+        prefix=f"{Path(archive_name).stem}_",
+        suffix=".zip",
+        dir=target_dir,
+        delete=False,
+    )
+    zip_path = Path(destination.name)
+    try:
+        with destination:
+            with zipfile.ZipFile(destination, "w", zipfile.ZIP_DEFLATED) as zipf:
+                # Add data files
+                for filename, content in files:
+                    safe_filename = sanitize_upload_filename(filename)
+                    if safe_filename:
+                        zipf.writestr(safe_filename, content)
 
-    with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zipf:
-        # Add data files
-        for filename, content in files:
-            safe_filename = sanitize_upload_filename(filename)
-            if safe_filename:
-                zipf.writestr(safe_filename, content)
-
-        # Add metadata YAML files
-        if metadata_files:
-            for meta_filename, yaml_content in metadata_files:
-                safe_meta = sanitize_upload_filename(meta_filename)
-                if not safe_meta:
-                    continue
-                zipf.writestr(safe_meta, yaml_content)
+                # Add metadata YAML files
+                if metadata_files:
+                    for meta_filename, yaml_content in metadata_files:
+                        safe_meta = sanitize_upload_filename(meta_filename)
+                        if not safe_meta:
+                            continue
+                        zipf.writestr(safe_meta, yaml_content)
+    except BaseException:
+        # This path belongs to this creation only. Allocation failures occur
+        # before this block and must never trigger deletion of another archive.
+        try:
+            zip_path.unlink(missing_ok=True)
+        except OSError:
+            logger.warning(
+                "Could not remove partial archive %s", zip_path, exc_info=True
+            )
+        raise
 
     logger.info(
         f"Created secure zip archive: {zip_path} ({zip_path.stat().st_size} bytes)"
@@ -616,6 +644,7 @@ def create_nomad_metadata_yaml(
     from app.models import Experiment
 
     # ── 1. Load experiment ────────────────────────────────────────────────────
+    exp_uuid: uuid.UUID | str
     try:
         exp_uuid = (
             uuid_module.UUID(experiment_id)
@@ -1301,7 +1330,7 @@ def create_nomad_metadata_yaml(
         *,
         solvents: bool,
     ) -> list[dict[str, str]]:
-        grouped: dict[str, dict[str, set[str] | list[str]]] = {}
+        grouped: dict[str, _ComponentBucket] = {}
 
         for component in components:
             if bool(component.get("is_solvent")) != solvents:
@@ -1590,7 +1619,7 @@ def create_nomad_metadata_yaml(
         if param.get("mode") == "variation" and substrate:
             step_id = step.get("id", "")
             lookup_key = f"{step_id}:{param_key}"
-            sub_vals: dict = substrate.get("parameterValues") or {}
+            sub_vals: dict[str, Any] = substrate.get("parameterValues") or {}
             val = str(sub_vals.get(lookup_key, val) or val)
         return val if val else default
 
@@ -4249,19 +4278,19 @@ def create_nomad_metadata_yaml(
     groups_by_substrate: dict[str, list[dict[str, Any]]] = {}
     unassigned_groups: list[dict[str, Any]] = []
     if device_groups:
-        for group in device_groups:
+        for source_group in device_groups:
             # Explicitly excluded observations must never be deposited as
             # accepted scientific results — drop them from the group's file list
             # before any sample/measurement archive is built. `localOnly` means
             # "not yet deposited", NOT "ineligible", so it is NOT an exclusion
             # here.
-            files = group.get("files") or []
-            group["files"] = [f for f in files if f.get("excluded") is not True]
-            sub_id = str(group.get("assignedSubstrateId") or "")
+            files = source_group.get("files") or []
+            source_group["files"] = [f for f in files if f.get("excluded") is not True]
+            sub_id = str(source_group.get("assignedSubstrateId") or "")
             if sub_id:
-                groups_by_substrate.setdefault(sub_id, []).append(group)
+                groups_by_substrate.setdefault(sub_id, []).append(source_group)
             else:
-                unassigned_groups.append(group)
+                unassigned_groups.append(source_group)
 
     # ── 9. Generate archives ──────────────────────────────────────────────────
     archives: dict[str, dict[str, Any]] = {}
@@ -4619,7 +4648,8 @@ def get_upload_status(upload_id: str, token: str | None = None) -> dict[str, Any
 
             raw = _safe_json_dict(response, context="status")
             # NOMAD wraps GET /uploads/{id} responses in a top-level "data" key
-            return raw.get("data", raw)
+            # Successful NOMAD upload-status responses contain a data object.
+            return cast(dict[str, Any], raw.get("data", raw))
 
     except httpx.RequestError as e:
         logger.error(f"NOMAD status request error: {e}")

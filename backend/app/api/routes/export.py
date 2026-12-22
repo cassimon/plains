@@ -17,7 +17,7 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import Response
-from sqlmodel import select
+from sqlmodel import col, select
 
 from app.api.deps import CurrentUser, SessionDep
 from app.models import (
@@ -123,18 +123,22 @@ def export_experiment_zip(
         measurements.extend(r.measurement_files)
 
     measurement_ids = [m.id for m in measurements]
-    corrections = session.exec(
-        select(MeasurementCorrection)
-        .where(MeasurementCorrection.measurement_id.in_(measurement_ids))
-        .order_by(MeasurementCorrection.created_at)
-    ).all() if measurement_ids else []
+    corrections = (
+        session.exec(
+            select(MeasurementCorrection)
+            .where(col(MeasurementCorrection.measurement_id).in_(measurement_ids))
+            .order_by(col(MeasurementCorrection.created_at))
+        ).all()
+        if measurement_ids
+        else []
+    )
 
     # All durable originals for the experiment — including retained originals
     # whose measurements were explicitly removed (sources are experiment-scoped).
     sources = session.exec(
         select(ImportedSourceFile)
         .where(ImportedSourceFile.experiment_id == experiment_id)
-        .order_by(ImportedSourceFile.created_at)
+        .order_by(col(ImportedSourceFile.created_at))
     ).all()
 
     if not measurements and not sources:
@@ -197,7 +201,9 @@ def export_experiment_zip(
         zf.writestr("measurements.csv", _csv_text(MEASUREMENT_HEADER, meas_rows))
         zf.writestr(
             "curves.csv",
-            _csv_text(["measurement_id", "voltage_v", "current_density_ma_cm2"], curve_rows),
+            _csv_text(
+                ["measurement_id", "voltage_v", "current_density_ma_cm2"], curve_rows
+            ),
         )
         zf.writestr(
             "corrections.csv",

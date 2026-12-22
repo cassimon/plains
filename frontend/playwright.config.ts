@@ -20,7 +20,7 @@ export default defineConfig({
   /* Retry on CI only */
   retries: process.env.CI ? 2 : 0,
   /* Opt out of parallel tests on CI. */
-  workers: process.env.CI ? 1 : undefined,
+  workers: process.env.CI || process.env.PLAYWRIGHT_INTEGRATION === "true" ? 1 : undefined,
   /* Reporter to use. See https://playwright.dev/docs/test-reporters */
   reporter: process.env.CI ? 'blob' : 'html',
   /* Default timeout per test (random-walk stress tests need more time) */
@@ -44,6 +44,8 @@ export default defineConfig({
 
     {
       name: 'integration',
+      retries: 0,
+      fullyParallel: false,
       testDir: './tests/integration',
       use: {
         baseURL: process.env.FRONTEND_BASE_URL ?? 'http://localhost:5174',
@@ -121,7 +123,7 @@ export default defineConfig({
   ],
 
   /* Run your local dev server before starting the tests */
-  webServer: {
+  webServer: process.env.PLAYWRIGHT_INTEGRATION === 'true' ? undefined : {
     command: 'bun run dev',
     url: 'http://localhost:5173',
     reuseExistingServer: true,

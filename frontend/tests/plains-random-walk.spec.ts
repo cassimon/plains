@@ -2,19 +2,27 @@
  * Random-walk Playwright tests for Plains.
  *
  * KEY DESIGN DECISION:
- * The app's auth state (_keycloak) lives in JS module memory.
+ * Navigation within a walk preserves the current application snapshot.
  * page.goto() resets all JS state, so we only use it once (for initial load).
  * All in-walk navigation uses history.pushState + popstate events so the
  * _keycloak singleton is never cleared during a walk.
  *
  * Strategy:
- *  - Start: navigate to /login, inject mock Keycloak, then pushState to app routes.
+ *  - Start: seed the existing dev/test auth hook before loading the app.
  *  - Each step: pick a random action (click, type, hover, drag, navigate via pushState).
  *  - Collect all console errors and JS exceptions.
  *  - Detect React loop patterns in real time.
  *  - Assert page is still interactive (rAF fires within 500ms) after every step.
  */
 import { type ConsoleMessage, expect, type Page, test } from "@playwright/test"
+import {
+  assertGuiLoaded,
+  assertMockApiClean,
+  mockApi,
+  seedMockAuth,
+} from "./utils/mockApi"
+
+test.afterEach(async ({ page }) => assertMockApiClean(page))
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Constants
@@ -35,7 +43,6 @@ const NOISE_PATTERNS = [
   /\b404\b/,
   /Cross-Origin/i,
   /Keycloak init failed/i, // expected: mock URL can't be contacted
-  /\[HttpBackend\] save network error/i, // expected: /api/v1/state writes not mocked
   /\[Auth\] readUserMe/i, // verbose but not an error
   /\[Keycloak\]/i, // keycloak diagnostic logs
   /\[Login\]/i, // login page logs
@@ -357,11 +364,44 @@ async function setupMocks(page: Page) {
     body: unknown,
   ) => r.fulfill({ status: 200, headers: CORS, json: body as any })
 
-  // Catch-all FIRST: Playwright matches routes newest-first, so this must be
-  // registered before the specific mocks or it would shadow all of them.
-  await page.route("**/api/v1/**", (r) => fulfillJson(r, {}))
-
-  // Mocked Keycloak OIDC discovery endpoint so login.tsx doesn't get a fetch error
+  // PlanePublic includes owner metadata; /state/bulk's compact plane shape
+  // alone is insufficient for Organization's explicit list refresh.
+  const planeList = {
+    data: BULK.planes.map((plane) => ({
+      ...plane,
+      owner: MOCK_USER,
+      shared_with: [],
+    })),
+    count: BULK.planes.length,
+  }
+  await mockApi(page, {
+    "/api/v1/users/me": MOCK_USER,
+    "/api/v1/users/": { data: [MOCK_USER], count: 1 },
+    "/api/v1/users/?*": { data: [MOCK_USER], count: 1 },
+    "/api/v1/nomad/upload-log": { data: [], count: 0 },
+    "/api/v1/nomad/upload-log?*": { data: [], count: 0 },
+    "/api/v1/state/bulk": BULK,
+    "/api/v1/planes/": planeList,
+    "/api/v1/planes/?*": planeList,
+    "/api/v1/experiments/": {
+      data: BULK.experiments,
+      count: BULK.experiments.length,
+    },
+    "/api/v1/experiments/?*": {
+      data: BULK.experiments,
+      count: BULK.experiments.length,
+    },
+    "/api/v1/results/": { data: BULK.results, count: BULK.results.length },
+    "/api/v1/results/?*": { data: BULK.results, count: BULK.results.length },
+    "/api/v1/nomad/config": {
+      enabled: false,
+      url: "http://mock-nomad/api/v1",
+      use_global_auth: false,
+      has_credentials: false,
+    },
+    "/api/v1/materials/": { data: MATERIALS, count: MATERIALS.length },
+    "/api/v1/solutions/": { data: SOLUTIONS, count: SOLUTIONS.length },
+  })
   await page.route("**/.well-known/openid-configuration*", (r) =>
     fulfillJson(r, {
       authorization_endpoint: "http://mock-keycloak/auth",
@@ -370,30 +410,6 @@ async function setupMocks(page: Page) {
       jwks_uri: "http://mock-keycloak/jwks",
       end_session_endpoint: "http://mock-keycloak/logout",
     }),
-  )
-  await page.route("**/api/v1/auth/config", (r) =>
-    fulfillJson(r, {
-      keycloak_url: "http://mock-keycloak",
-      keycloak_realm: "mock",
-      keycloak_client_id: "plains",
-    }),
-  )
-  await page.route("**/api/v1/users/me", (r) => fulfillJson(r, MOCK_USER))
-  await page.route("**/api/v1/state/bulk", (r) => fulfillJson(r, BULK))
-  await page.route("**/api/v1/materials*", (r) =>
-    fulfillJson(r, { data: MATERIALS, count: MATERIALS.length }),
-  )
-  await page.route("**/api/v1/solutions*", (r) =>
-    fulfillJson(r, { data: SOLUTIONS, count: SOLUTIONS.length }),
-  )
-  await page.route("**/api/v1/experiments*", (r) =>
-    fulfillJson(r, { data: BULK.experiments, count: BULK.experiments.length }),
-  )
-  await page.route("**/api/v1/results*", (r) =>
-    fulfillJson(r, { data: BULK.results, count: BULK.results.length }),
-  )
-  await page.route("**/api/v1/planes*", (r) =>
-    fulfillJson(r, { data: BULK.planes, count: BULK.planes.length }),
   )
 }
 
@@ -584,39 +600,16 @@ async function bootWalk(page: Page, collector: WalkCollector) {
   page.on("console", (msg) => collector.onConsole(msg))
   page.on("pageerror", (err) => collector.onPageError(err))
   await setupMocks(page)
-  // The login page runs keycloak.init() asynchronously and then calls
-  // setKeycloak(realInstance, authenticated:false). If we inject the mock
-  // before that resolves, the real (unauthenticated) instance clobbers it and
-  // the walk silently runs logged-out against InMemoryBackend. Wait for init
-  // to settle before injecting.
-  const initSettled = page
-    .waitForEvent("console", {
-      predicate: (m) =>
-        /\[Login\] (Keycloak instance stored globally|User is NOT authenticated|keycloak\.init\(\) completed)|Keycloak init failed/.test(
-          m.text(),
-        ),
-      timeout: 8000,
-    })
-    .catch(() => null)
-  // Load the SPA once via /login (doesn't trigger auth guard)
-  await page.goto("/login", { waitUntil: "domcontentloaded" })
-  await initSettled
-  // Inject + navigate, retrying if a late keycloak.init() resolution clobbers
-  // the injected mock (the guard then bounces us back to /login). A logged-out
-  // walk tests nothing, so this must not pass silently.
-  for (let attempt = 0; ; attempt++) {
-    await injectAuth(page)
-    // Navigate to home via pushState so auth guard runs with _keycloak set
-    await clientNavigate(page, "/")
-    await page.waitForTimeout(800)
-    if (!new URL(page.url()).pathname.endsWith("/login")) break
-    if (attempt >= 4) {
-      throw new Error(
-        "bootWalk: auth guard kept rejecting the injected mock Keycloak (walk would run logged-out)",
-      )
-    }
-    await page.waitForTimeout(500)
-  }
+  await seedMockAuth(page)
+  await page.goto("/", { waitUntil: "domcontentloaded" })
+  await assertGuiLoaded(page)
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        (window as any).__plainsSnapshot().processes.map((p: any) => p.name),
+      ),
+    )
+    .toContain("Spin Coating Baseline")
 }
 
 function summarise(walk: string, collector: WalkCollector) {
@@ -629,12 +622,9 @@ function summarise(walk: string, collector: WalkCollector) {
 }
 
 function assertNoHardErrors(collector: WalkCollector) {
-  const hard = collector.errors.filter(
-    (e) =>
-      e.type === "loop" ||
-      e.type === "unhandled_rejection" ||
-      e.type === "timeout",
-  )
+  // Console errors and JS exceptions can be React error-boundary crashes,
+  // even when a frame still renders. Every non-noise error must fail the walk.
+  const hard = collector.errors
   if (hard.length > 0) {
     const msg = hard
       .map((e) => `[${e.type}@step${e.step}@${e.route}] ${e.message}`)
@@ -731,6 +721,10 @@ test.describe("Structured walk: create Experiment from Process", () => {
     const collector = makeCollector("/processes")
     await bootWalk(page, collector)
 
+    const initialIds = await page.evaluate(() =>
+      (window as any).__plainsSnapshot().experiments.map((e: any) => e.id),
+    )
+
     for (let round = 0; round < ROUNDS; round++) {
       collector.step = round
       collector.route = "/processes"
@@ -758,6 +752,19 @@ test.describe("Structured walk: create Experiment from Process", () => {
       // auto-creates the experiment. This is where #185 fired in production.
       await page.waitForURL("**/experiments", { timeout: 5000 })
       collector.route = "/experiments"
+      await expect
+        .poll(() =>
+          page.evaluate(
+            (ids: string[]) =>
+              (window as any)
+                .__plainsSnapshot()
+                .experiments.filter(
+                  (e: any) => e.processId === "proc-1" && !ids.includes(e.id),
+                ).length,
+            initialIds,
+          ),
+        )
+        .toBe(round + 1)
       await page.waitForTimeout(600)
 
       if (!(await assertResponsive(page, collector))) break

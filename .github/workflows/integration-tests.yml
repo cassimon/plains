@@ -100,7 +100,7 @@ jobs:
           WALK_STEPS: "50"
           WALK_FOCUSED_REPEATS: "1"
           SPAWN_ROUNDS: "8"
-        run: cd frontend && bunx playwright test plains-random-walk --project=chromium --reporter=list
+        run: cd frontend && bunx playwright test plains-random-walk plains-infinite-loops plains-pages plains-auth experiment-processing-times --project=chromium --reporter=list --retries=0
 
       - name: Upload Playwright report
         if: failure()

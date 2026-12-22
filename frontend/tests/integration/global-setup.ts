@@ -1,3 +1,5 @@
+import { apiClient, login } from "./utils/api"
+
 const API_BASE_URL = process.env.API_BASE_URL ?? "http://localhost:8001"
 const MAX_WAIT_MS = 60_000
 const RETRY_INTERVAL_MS = 2_000
@@ -45,6 +47,14 @@ export default async function globalSetup() {
     )
   }
   const user = await res.json()
+
+  // One genuine login per run, shared by serial browser cases. Repeated login
+  // per test hits the real 10/minute guard; no application limit is changed.
+  const token = await login(testEmail, testPassword)
+  const me = await apiClient(token).get<{ id: string }>("/users/me")
+  if (me.id !== user.id)
+    throw new Error("Integration token belongs to the wrong user")
+  process.env.INTEGRATION_TEST_TOKEN = token
 
   // Expose to tests via env (workers spawn after globalSetup and inherit these).
   process.env.INTEGRATION_TEST_EMAIL = testEmail

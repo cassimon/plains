@@ -21,49 +21,57 @@ repos:
     hooks:
       - id: local-biome-check
         name: biome check
-        entry: npm run lint
+        entry: bash scripts/check-frontend.sh
         language: system
         types: [text]
         files: ^frontend/
 
       - id: local-ruff-check
         name: ruff check
-        entry: uv run ruff check --force-exclude --fix --exit-non-zero-on-fix
+        entry: uv run --frozen ruff check --force-exclude
         require_serial: true
-        language: unsupported
+        language: system
         types: [python]
 
       - id: local-ruff-format
         name: ruff format
-        entry: uv run ruff format --force-exclude --exit-non-zero-on-format
+        entry: uv run --frozen ruff format --force-exclude --check
         require_serial: true
-        language: unsupported
+        language: system
         types: [python]
 
       - id: local-mypy
         name: mypy check
-        entry: uv run mypy backend/app
+        entry: uv run --frozen mypy --config-file backend/pyproject.toml backend/app
         require_serial: true
-        language: unsupported
+        language: system
+        pass_filenames: false
+
+      - id: local-typescript
+        name: TypeScript (complete and build)
+        entry: bash scripts/check-frontend.sh --types
+        language: system
+        files: ^frontend/
         pass_filenames: false
 
       - id: local-ty
-        name: ty check
-        entry: uv run ty check backend/app
+        stages: [manual]
+        name: ty check (experimental, manual only)
+        entry: bash backend/scripts/typecheck-experimental.sh
         require_serial: true
-        language: unsupported
+        language: system
         pass_filenames: false
 
       - id: generate-frontend-sdk
         name: Generate Frontend SDK
-        entry: bash ./scripts/generate-client.sh
+        entry: bash ./scripts/generate-client.sh --check
         pass_filenames: false
-        language: unsupported
+        language: system
         files: ^backend/.*$|^scripts/generate-client\.sh$
 
       - id: add-release-date
-        language: unsupported
+        language: system
         name: add date to latest release header
-        entry: uv run python scripts/add_latest_release_date.py
+        entry: uv run --frozen python scripts/add_latest_release_date.py
         files: ^release-notes\.md$
         pass_filenames: false

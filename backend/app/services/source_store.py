@@ -12,9 +12,11 @@ delete can never strand a database row without its bytes.
 """
 
 import hashlib
+import uuid
+from collections.abc import Iterable
 from pathlib import Path
 
-from sqlmodel import select
+from sqlmodel import Session, col, select
 
 from app.core.config import settings
 from app.models import ImportedSourceFile
@@ -65,7 +67,9 @@ def remove_sources(source_ids: list[str]) -> None:
         remove_source(source_id)
 
 
-def collect_source_ids(session, experiment_ids) -> list[str]:
+def collect_source_ids(
+    session: Session, experiment_ids: Iterable[uuid.UUID]
+) -> list[str]:
     """Stored source ids tied to the given experiment ids.
 
     The caller collects these *before* deleting the experiments and removes the
@@ -76,7 +80,9 @@ def collect_source_ids(session, experiment_ids) -> list[str]:
     if not ids:
         return []
     rows = session.exec(
-        select(ImportedSourceFile.id).where(ImportedSourceFile.experiment_id.in_(ids))
+        select(ImportedSourceFile.id).where(
+            col(ImportedSourceFile.experiment_id).in_(ids)
+        )
     ).all()
     return [str(r) for r in rows]
 

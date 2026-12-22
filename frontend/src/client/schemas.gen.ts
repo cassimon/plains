@@ -417,6 +417,18 @@ export const Body_nomad_discard_uploaded_archiveSchema = {
     title: 'Body_nomad-discard_uploaded_archive'
 } as const;
 
+export const Body_nomad_prepare_imported_archiveSchema = {
+    properties: {
+        experiment_id: {
+            type: 'string',
+            title: 'Experiment Id'
+        }
+    },
+    type: 'object',
+    required: ['experiment_id'],
+    title: 'Body_nomad-prepare_imported_archive'
+} as const;
+
 export const Body_nomad_preview_metadata_from_archiveSchema = {
     properties: {
         archive_path: {
@@ -476,6 +488,102 @@ export const Body_nomad_upload_to_nomad_endpointSchema = {
     type: 'object',
     required: ['request_json'],
     title: 'Body_nomad-upload_to_nomad_endpoint'
+} as const;
+
+export const Body_zip_explorer_import_measurement_sourcesSchema = {
+    properties: {
+        experiment_id: {
+            type: 'string',
+            format: 'uuid',
+            title: 'Experiment Id'
+        },
+        import_id: {
+            type: 'string',
+            format: 'uuid',
+            title: 'Import Id'
+        },
+        files: {
+            items: {
+                type: 'string',
+                format: 'binary'
+            },
+            type: 'array',
+            title: 'Files',
+            default: []
+        },
+        paths: {
+            items: {
+                type: 'string'
+            },
+            type: 'array',
+            title: 'Paths',
+            default: []
+        },
+        selected_paths: {
+            items: {
+                type: 'string'
+            },
+            type: 'array',
+            title: 'Selected Paths',
+            default: []
+        }
+    },
+    type: 'object',
+    required: ['experiment_id', 'import_id'],
+    title: 'Body_zip-explorer-import_measurement_sources'
+} as const;
+
+export const Body_zip_explorer_inspect_zip_archiveSchema = {
+    properties: {
+        file: {
+            type: 'string',
+            format: 'binary',
+            title: 'File'
+        }
+    },
+    type: 'object',
+    required: ['file'],
+    title: 'Body_zip-explorer-inspect_zip_archive'
+} as const;
+
+export const Body_zip_explorer_parse_measurement_filesSchema = {
+    properties: {
+        files: {
+            items: {
+                type: 'string',
+                format: 'binary'
+            },
+            type: 'array',
+            title: 'Files',
+            default: []
+        },
+        archive_path: {
+            anyOf: [
+                {
+                    type: 'string'
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Archive Path'
+        },
+        stage: {
+            type: 'boolean',
+            title: 'Stage',
+            default: true
+        },
+        paths: {
+            items: {
+                type: 'string'
+            },
+            type: 'array',
+            title: 'Paths',
+            default: []
+        }
+    },
+    type: 'object',
+    title: 'Body_zip-explorer-parse_measurement_files'
 } as const;
 
 export const BulkStateResponseSchema = {
@@ -542,6 +650,73 @@ export const BulkStateResponseSchema = {
     required: ['materials', 'solutions', 'processes', 'experiments', 'results', 'analyses', 'planes'],
     title: 'BulkStateResponse',
     description: 'Full application state for bulk loading.'
+} as const;
+
+export const CorrectionInSchema = {
+    properties: {
+        measurement_id: {
+            type: 'string',
+            format: 'uuid',
+            title: 'Measurement Id'
+        },
+        operation: {
+            type: 'string',
+            title: 'Operation'
+        },
+        field: {
+            anyOf: [
+                {
+                    type: 'string'
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Field'
+        },
+        factor: {
+            anyOf: [
+                {
+                    type: 'number'
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Factor'
+        },
+        value: {
+            anyOf: [
+                {
+                    type: 'string'
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Value'
+        },
+        reason: {
+            type: 'string',
+            maxLength: 500,
+            minLength: 1,
+            title: 'Reason'
+        },
+        request_id: {
+            anyOf: [
+                {
+                    type: 'string'
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Request Id'
+        }
+    },
+    type: 'object',
+    required: ['measurement_id', 'operation', 'reason'],
+    title: 'CorrectionIn'
 } as const;
 
 export const DataCollectionCreateSchema = {
@@ -2501,6 +2676,83 @@ export const LabMaterialPublicSchema = {
             format: 'uuid',
             title: 'Owner Id'
         },
+        molecular_formula: {
+            anyOf: [
+                {
+                    type: 'string'
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Molecular Formula'
+        },
+        iupac_name: {
+            anyOf: [
+                {
+                    type: 'string'
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Iupac Name'
+        },
+        smiles: {
+            anyOf: [
+                {
+                    type: 'string'
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Smiles'
+        },
+        inchi: {
+            anyOf: [
+                {
+                    type: 'string'
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Inchi'
+        },
+        inchi_key: {
+            anyOf: [
+                {
+                    type: 'string'
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Inchi Key'
+        },
+        pubchem_name: {
+            anyOf: [
+                {
+                    type: 'string'
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Pubchem Name'
+        },
+        monoisotopic_mass: {
+            anyOf: [
+                {
+                    type: 'number'
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Monoisotopic Mass'
+        },
         created_at: {
             anyOf: [
                 {
@@ -2764,8 +3016,7 @@ export const LabSolutionCreateSchema = {
         handling: {
             anyOf: [
                 {
-                    type: 'string',
-                    maxLength: 255
+                    type: 'string'
                 },
                 {
                     type: 'null'
@@ -2819,6 +3070,41 @@ export const LabSolutionCreateSchema = {
                 }
             ],
             title: 'Plane Id'
+        },
+        inventory_label: {
+            anyOf: [
+                {
+                    type: 'string',
+                    maxLength: 255
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Inventory Label'
+        },
+        total_volume_ml: {
+            anyOf: [
+                {
+                    type: 'number'
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Total Volume Ml'
+        },
+        source_recipe_id: {
+            anyOf: [
+                {
+                    type: 'string',
+                    format: 'uuid'
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Source Recipe Id'
         },
         id: {
             type: 'string',
@@ -2862,8 +3148,7 @@ export const LabSolutionPublicSchema = {
         handling: {
             anyOf: [
                 {
-                    type: 'string',
-                    maxLength: 255
+                    type: 'string'
                 },
                 {
                     type: 'null'
@@ -2917,6 +3202,41 @@ export const LabSolutionPublicSchema = {
                 }
             ],
             title: 'Plane Id'
+        },
+        inventory_label: {
+            anyOf: [
+                {
+                    type: 'string',
+                    maxLength: 255
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Inventory Label'
+        },
+        total_volume_ml: {
+            anyOf: [
+                {
+                    type: 'number'
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Total Volume Ml'
+        },
+        source_recipe_id: {
+            anyOf: [
+                {
+                    type: 'string',
+                    format: 'uuid'
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Source Recipe Id'
         },
         id: {
             type: 'string',
@@ -2984,8 +3304,7 @@ export const LabSolutionUpdateSchema = {
         handling: {
             anyOf: [
                 {
-                    type: 'string',
-                    maxLength: 255
+                    type: 'string'
                 },
                 {
                     type: 'null'
@@ -3039,6 +3358,41 @@ export const LabSolutionUpdateSchema = {
                 }
             ],
             title: 'Plane Id'
+        },
+        inventory_label: {
+            anyOf: [
+                {
+                    type: 'string',
+                    maxLength: 255
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Inventory Label'
+        },
+        total_volume_ml: {
+            anyOf: [
+                {
+                    type: 'number'
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Total Volume Ml'
+        },
+        source_recipe_id: {
+            anyOf: [
+                {
+                    type: 'string',
+                    format: 'uuid'
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Source Recipe Id'
         }
     },
     type: 'object',
@@ -3242,6 +3596,90 @@ export const LabSubstratePublicSchema = {
     title: 'LabSubstratePublic'
 } as const;
 
+export const MeasurementCorrectionPublicSchema = {
+    properties: {
+        measurement_id: {
+            type: 'string',
+            format: 'uuid',
+            title: 'Measurement Id'
+        },
+        field: {
+            type: 'string',
+            maxLength: 50,
+            title: 'Field'
+        },
+        operation: {
+            type: 'string',
+            maxLength: 50,
+            title: 'Operation'
+        },
+        previous_value: {
+            anyOf: [
+                {
+                    type: 'string'
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Previous Value'
+        },
+        new_value: {
+            anyOf: [
+                {
+                    type: 'string'
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'New Value'
+        },
+        reason: {
+            type: 'string',
+            maxLength: 500,
+            title: 'Reason'
+        },
+        actor_email: {
+            type: 'string',
+            maxLength: 255,
+            title: 'Actor Email'
+        },
+        request_id: {
+            anyOf: [
+                {
+                    type: 'string',
+                    maxLength: 100
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Request Id'
+        },
+        id: {
+            type: 'string',
+            format: 'uuid',
+            title: 'Id'
+        },
+        created_at: {
+            anyOf: [
+                {
+                    type: 'string',
+                    format: 'date-time'
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Created At'
+        }
+    },
+    type: 'object',
+    required: ['measurement_id', 'field', 'operation', 'reason', 'actor_email', 'id'],
+    title: 'MeasurementCorrectionPublic'
+} as const;
+
 export const MeasurementFileCreateSchema = {
     properties: {
         filename: {
@@ -3357,6 +3795,90 @@ export const MeasurementFileCreateSchema = {
             ],
             title: 'Ff'
         },
+        vmpp: {
+            anyOf: [
+                {
+                    type: 'number'
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Vmpp'
+        },
+        jmpp: {
+            anyOf: [
+                {
+                    type: 'number'
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Jmpp'
+        },
+        pmpp: {
+            anyOf: [
+                {
+                    type: 'number'
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Pmpp'
+        },
+        rs: {
+            anyOf: [
+                {
+                    type: 'number'
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Rs'
+        },
+        rsh: {
+            anyOf: [
+                {
+                    type: 'number'
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Rsh'
+        },
+        curve: {
+            anyOf: [
+                {
+                    items: {
+                        additionalProperties: true,
+                        type: 'object'
+                    },
+                    type: 'array'
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Curve'
+        },
+        corrected_fields: {
+            anyOf: [
+                {
+                    items: {
+                        type: 'string'
+                    },
+                    type: 'array'
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Corrected Fields'
+        },
         illumination_intensity: {
             anyOf: [
                 {
@@ -3391,6 +3913,105 @@ export const MeasurementFileCreateSchema = {
                 }
             ],
             title: 'Measurement User'
+        },
+        device_group_id: {
+            anyOf: [
+                {
+                    type: 'string',
+                    format: 'uuid'
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Device Group Id'
+        },
+        direction: {
+            anyOf: [
+                {
+                    type: 'string',
+                    maxLength: 8
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Direction'
+        },
+        in_summary: {
+            anyOf: [
+                {
+                    type: 'boolean'
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'In Summary'
+        },
+        batch: {
+            anyOf: [
+                {
+                    type: 'string',
+                    maxLength: 255
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Batch'
+        },
+        substrate_group: {
+            anyOf: [
+                {
+                    type: 'string',
+                    maxLength: 255
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Substrate Group'
+        },
+        source_file_id: {
+            anyOf: [
+                {
+                    type: 'string',
+                    format: 'uuid'
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Source File Id'
+        },
+        source_record_locator: {
+            anyOf: [
+                {
+                    type: 'string',
+                    maxLength: 512
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Source Record Locator'
+        },
+        local_only: {
+            anyOf: [
+                {
+                    type: 'boolean'
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Local Only'
+        },
+        excluded: {
+            type: 'boolean',
+            title: 'Excluded',
+            default: false
         },
         id: {
             type: 'string',
@@ -3518,6 +4139,90 @@ export const MeasurementFilePublicSchema = {
             ],
             title: 'Ff'
         },
+        vmpp: {
+            anyOf: [
+                {
+                    type: 'number'
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Vmpp'
+        },
+        jmpp: {
+            anyOf: [
+                {
+                    type: 'number'
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Jmpp'
+        },
+        pmpp: {
+            anyOf: [
+                {
+                    type: 'number'
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Pmpp'
+        },
+        rs: {
+            anyOf: [
+                {
+                    type: 'number'
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Rs'
+        },
+        rsh: {
+            anyOf: [
+                {
+                    type: 'number'
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Rsh'
+        },
+        curve: {
+            anyOf: [
+                {
+                    items: {
+                        additionalProperties: true,
+                        type: 'object'
+                    },
+                    type: 'array'
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Curve'
+        },
+        corrected_fields: {
+            anyOf: [
+                {
+                    items: {
+                        type: 'string'
+                    },
+                    type: 'array'
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Corrected Fields'
+        },
         illumination_intensity: {
             anyOf: [
                 {
@@ -3552,6 +4257,105 @@ export const MeasurementFilePublicSchema = {
                 }
             ],
             title: 'Measurement User'
+        },
+        device_group_id: {
+            anyOf: [
+                {
+                    type: 'string',
+                    format: 'uuid'
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Device Group Id'
+        },
+        direction: {
+            anyOf: [
+                {
+                    type: 'string',
+                    maxLength: 8
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Direction'
+        },
+        in_summary: {
+            anyOf: [
+                {
+                    type: 'boolean'
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'In Summary'
+        },
+        batch: {
+            anyOf: [
+                {
+                    type: 'string',
+                    maxLength: 255
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Batch'
+        },
+        substrate_group: {
+            anyOf: [
+                {
+                    type: 'string',
+                    maxLength: 255
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Substrate Group'
+        },
+        source_file_id: {
+            anyOf: [
+                {
+                    type: 'string',
+                    format: 'uuid'
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Source File Id'
+        },
+        source_record_locator: {
+            anyOf: [
+                {
+                    type: 'string',
+                    maxLength: 512
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Source Record Locator'
+        },
+        local_only: {
+            anyOf: [
+                {
+                    type: 'boolean'
+                },
+                {
+                    type: 'null'
+                }
+            ],
+            title: 'Local Only'
+        },
+        excluded: {
+            type: 'boolean',
+            title: 'Excluded',
+            default: false
         },
         id: {
             type: 'string',

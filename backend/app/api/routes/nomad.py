@@ -100,7 +100,9 @@ def _represent_float_safe(dumper: yaml.Dumper, data: float) -> yaml.Node:
     return yaml.Dumper.represent_float(dumper, data)
 
 
-def _represent_list_flow_if_flat(dumper: yaml.Dumper, data: list) -> yaml.SequenceNode:
+def _represent_list_flow_if_flat(
+    dumper: yaml.Dumper, data: list[Any]
+) -> yaml.SequenceNode:
     flat = all(isinstance(item, (str, int, float, bool)) for item in data)
     return dumper.represent_sequence("tag:yaml.org,2002:seq", data, flow_style=flat)
 
@@ -250,7 +252,9 @@ def prepare_imported_archive(
     experiment = _require_owned_experiment(session, current_user, experiment_id)
 
     results = session.exec(
-        select(ExperimentResults).where(ExperimentResults.experiment_id == experiment.id)
+        select(ExperimentResults).where(
+            ExperimentResults.experiment_id == experiment.id
+        )
     ).all()
     if not results:
         raise HTTPException(status_code=404, detail="No results to prepare")
@@ -299,7 +303,7 @@ def prepare_imported_archive(
     source_ids = {m.source_file_id for m in accepted if m.source_file_id is not None}
     source_rows = (
         session.exec(
-            select(ImportedSourceFile).where(ImportedSourceFile.id.in_(source_ids))
+            select(ImportedSourceFile).where(col(ImportedSourceFile.id).in_(source_ids))
         ).all()
         if source_ids
         else []
@@ -369,9 +373,7 @@ def prepare_imported_archive(
 
     _materialize_chemicals(session, experiment_id)
 
-    archive_name = (
-        f"{experiment_id[:8]}_{datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')}.zip"
-    )
+    archive_name = f"{experiment_id[:8]}_{datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')}.zip"
     # For a linked experiment, let the builder load the real process from the DB
     # (steps/stacks); only a genuinely process-free experiment uses an empty one.
     process_snapshot = None
@@ -606,7 +608,7 @@ class NomadUploadStatus(BaseModel):
 
     upload_id: str
     status: str | None = None
-    entries: int | list[dict] | None = None
+    entries: int | list[dict[str, Any]] | None = None
     last_status_message: str | None = None
     current_process: str | None = None
     errors: list[Any] | None = None
@@ -1116,9 +1118,9 @@ async def upload_to_nomad_endpoint(
         experiment_snapshot = None
         process_snapshot = None
         if request.custom_metadata and isinstance(request.custom_metadata, dict):
-            candidate = request.custom_metadata.get("experiment")
-            if isinstance(candidate, dict):
-                experiment_snapshot = candidate
+            experiment_candidate = request.custom_metadata.get("experiment")
+            if isinstance(experiment_candidate, dict):
+                experiment_snapshot = experiment_candidate
             proc_candidate = request.custom_metadata.get("process")
             if isinstance(proc_candidate, dict):
                 process_snapshot = proc_candidate

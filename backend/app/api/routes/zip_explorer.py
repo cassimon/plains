@@ -18,7 +18,7 @@ from urllib.parse import quote
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 from fastapi.responses import Response
-from sqlmodel import select
+from sqlmodel import col, select
 
 from app.api.deps import CurrentUser, SessionDep
 from app.models import Experiment, ImportedSourceFile
@@ -248,12 +248,8 @@ async def parse_measurement_files(
         "warnings": warnings,
         "archive_path": archive_result,
         "raw_file_count": len(by_basename),
-        "original_file_count": len(
-            [e for e in inventory if not e["directory"]]
-        ),
-        "recognized_file_count": len(
-            [e for e in inventory if e["recognized"]]
-        ),
+        "original_file_count": len([e for e in inventory if not e["directory"]]),
+        "recognized_file_count": len([e for e in inventory if e["recognized"]]),
         "inventory": inventory,
     }
 
@@ -342,7 +338,10 @@ async def import_measurement_sources(
                     measurements.extend(rows)
                 else:
                     skipped.append(
-                        {"file": source_name, "reason": "Not a supported CHOSE JV file."}
+                        {
+                            "file": source_name,
+                            "reason": "Not a supported CHOSE JV file.",
+                        }
                     )
             # Bound the cumulative total as files arrive, so a multi-file import
             # can never accumulate unboundedly in memory before being rejected.
@@ -364,9 +363,7 @@ async def import_measurement_sources(
     if selected_paths:
         keep = set(selected_paths)
         sources = [(rel, name, data) for rel, name, data in sources if rel in keep]
-        measurements = [
-            m for m in measurements if (m.get("source") or "") in keep
-        ]
+        measurements = [m for m in measurements if (m.get("source") or "") in keep]
 
     # Cross-archive duplicate exact-path rejection + file-count cap.
     for rel, _name, _data in sources:
@@ -392,9 +389,7 @@ async def import_measurement_sources(
 
     # Idempotent, ownership-bound reuse.
     existing = session.exec(
-        select(ImportedSourceFile).where(
-            ImportedSourceFile.import_id == import_id
-        )
+        select(ImportedSourceFile).where(ImportedSourceFile.import_id == import_id)
     ).all()
 
     stored: list[ImportedSourceFile]
@@ -406,9 +401,7 @@ async def import_measurement_sources(
                 detail="Import operation belongs to a different experiment.",
             )
         # The incoming dataset must be equivalent to what was stored.
-        existing_map = {
-            (s.relative_path or s.original_filename): s for s in existing
-        }
+        existing_map = {(s.relative_path or s.original_filename): s for s in existing}
         if set(existing_map) != set(incoming):
             raise HTTPException(
                 status_code=409,
@@ -456,9 +449,7 @@ async def import_measurement_sources(
         for row in stored:
             session.refresh(row)
 
-    source_map = {
-        (s.relative_path or s.original_filename): s.id for s in stored
-    }
+    source_map = {(s.relative_path or s.original_filename): s.id for s in stored}
 
     # Durable provenance: deterministic record-level locator that distinguishes
     # multiple observations from the same source (direction + summary row).
@@ -507,7 +498,7 @@ async def list_experiment_sources(
     sources = session.exec(
         select(ImportedSourceFile)
         .where(ImportedSourceFile.experiment_id == experiment_id)
-        .order_by(ImportedSourceFile.created_at)
+        .order_by(col(ImportedSourceFile.created_at))
     ).all()
     return {
         "sources": [
@@ -563,7 +554,7 @@ async def download_source_file(
         media_type="application/octet-stream",
         headers={
             "Content-Disposition": (
-                f'attachment; filename="{ascii_name}"; filename*=UTF-8\'\'{encoded}'
+                f"attachment; filename=\"{ascii_name}\"; filename*=UTF-8''{encoded}"
             )
         },
     )
@@ -592,7 +583,10 @@ def _expand_zip(
             content = zf.read(info)
             base = _basename(info.filename)
             raw.append((base, content))
-            if entry_type in _NATIVE_TEXT_TYPES and len(content) <= limits.max_text_bytes:
+            if (
+                entry_type in _NATIVE_TEXT_TYPES
+                and len(content) <= limits.max_text_bytes
+            ):
                 other.append(
                     {
                         "filename": base,

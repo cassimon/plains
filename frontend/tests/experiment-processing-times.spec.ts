@@ -9,6 +9,15 @@
 
 import type { Page } from "@playwright/test"
 import { expect, test } from "@playwright/test"
+import {
+  assertGuiLoaded,
+  assertMockApiClean,
+  EMPTY_BULK,
+  mockApi as installMocks,
+  seedMockAuth,
+} from "./utils/mockApi"
+
+test.afterEach(async ({ page }) => assertMockApiClean(page))
 
 const PROC_ID = "11111111-1111-1111-1111-111111111111"
 const EXP_ID = "22222222-2222-2222-2222-222222222222"
@@ -36,7 +45,7 @@ const process = {
       color: "#bbb",
     },
   ],
-  generated_stacks: [],
+  stacks: [],
 }
 
 const experiment = {
@@ -61,51 +70,21 @@ const experiment = {
 }
 
 async function mockApi(page: Page): Promise<void> {
-  const state = {
-    materials: [],
-    solutions: [],
-    experiments: [experiment],
-    results: [],
-    planes: [],
-    processes: [process],
-  }
-  // Playwright matches routes in REVERSE registration order — the catch-all
-  // must be registered first so the specific mocks below take precedence.
-  await page.route("**/api/v1/**", (route) =>
-    route.fulfill({ status: 200, json: {} }),
-  )
-  await page.route("**/api/v1/users/me", (route) =>
-    route.fulfill({
-      status: 200,
-      json: {
-        id: "00000000-0000-0000-0000-000000000001",
-        email: "test@plains.dev",
-        is_active: true,
-        is_superuser: false,
-        full_name: "Test User",
-      },
-    }),
-  )
-  await page.route("**/api/v1/state/bulk", (route) =>
-    route.fulfill({ status: 200, json: state }),
-  )
-  await page.route("**/api/v1/state/", (route) =>
-    route.fulfill({ status: 200, json: { data: state } }),
-  )
+  await installMocks(page, {
+    "/api/v1/state/bulk": {
+      ...EMPTY_BULK,
+      experiments: [experiment],
+      processes: [process],
+    },
+  })
 }
 
 /** Navigate with a seeded test session so the auth guard passes, open Step 2. */
 async function openProcessingTab(page: Page): Promise<void> {
   await mockApi(page)
-  // Seed the dev-build test-auth token BEFORE the app boots (see
-  // keycloakInstance.ts): the module reads it at load time and installs a mock
-  // session, so the router guard lets /experiments through on first
-  // navigation. Injecting a session after the fact doesn't work — the guard
-  // has already redirected to /login, and a reload resets the singleton.
-  await page.addInitScript(() => {
-    window.localStorage.setItem("__plains_test_token", "mock-token")
-  })
+  await seedMockAuth(page)
   await page.goto("/experiments", { waitUntil: "domcontentloaded" })
+  await assertGuiLoaded(page)
   await page.getByText("TimingExp", { exact: true }).first().click()
   // The guided steps are clickable boxes ("Step 2" / "Processing"), not tabs.
   await page.getByText("Processing", { exact: true }).first().click()

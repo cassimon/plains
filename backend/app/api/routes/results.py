@@ -154,7 +154,9 @@ def _validate_source_references(
     if not referenced_source_ids:
         return
     sources = session.exec(
-        select(ImportedSourceFile).where(ImportedSourceFile.id.in_(referenced_source_ids))
+        select(ImportedSourceFile).where(
+            col(ImportedSourceFile.id).in_(referenced_source_ids)
+        )
     ).all()
     found_ids = {s.id for s in sources}
     missing = referenced_source_ids - found_ids
@@ -229,8 +231,8 @@ def replace_measurement_files(
             session.add(db_f)
             upserted.append(db_f)
     session.commit()
-    for f in upserted:
-        session.refresh(f)
+    for saved_file in upserted:
+        session.refresh(saved_file)
     return upserted
 
 
@@ -276,9 +278,9 @@ def replace_device_groups(
     existing = {g.id: g for g in result.device_groups}
     incoming_ids = {g.id for g in body}
 
-    for g in list(result.device_groups):
-        if g.id not in incoming_ids:
-            session.delete(g)
+    for existing_group in list(result.device_groups):
+        if existing_group.id not in incoming_ids:
+            session.delete(existing_group)
 
     upserted: list[DeviceGroup] = []
     for g in body:
@@ -293,8 +295,8 @@ def replace_device_groups(
             upserted.append(db_g)
 
     session.commit()
-    for g in upserted:
-        session.refresh(g)
+    for saved_group in upserted:
+        session.refresh(saved_group)
     return upserted
 
 
@@ -330,7 +332,13 @@ class CorrectionIn(BaseModel):
 
 
 _SCALEABLE = ("value", "voc", "jsc", "ff")
-_EDITABLE = ("device_name", "cell", "pixel_label", "measurement_date", "measurement_user")
+_EDITABLE = (
+    "device_name",
+    "cell",
+    "pixel_label",
+    "measurement_date",
+    "measurement_user",
+)
 
 
 @router.post("/{id}/corrections", response_model=MeasurementCorrectionPublic)
@@ -379,10 +387,14 @@ def apply_measurement_correction(
         if body.field not in _SCALEABLE:
             raise HTTPException(status_code=400, detail="Field is not scaleable")
         if body.factor is None or not math.isfinite(body.factor) or body.factor == 0:
-            raise HTTPException(status_code=400, detail="Factor must be finite and non-zero")
+            raise HTTPException(
+                status_code=400, detail="Factor must be finite and non-zero"
+            )
         old = getattr(measurement, body.field)
         if old is None:
-            raise HTTPException(status_code=400, detail="Nothing to scale: value is missing")
+            raise HTTPException(
+                status_code=400, detail="Nothing to scale: value is missing"
+            )
         new_val = old * body.factor
         if not math.isfinite(new_val):
             raise HTTPException(
@@ -458,7 +470,7 @@ def list_measurement_corrections(
         return []
     corrections = session.exec(
         select(MeasurementCorrection)
-        .where(MeasurementCorrection.measurement_id.in_(ids))
-        .order_by(MeasurementCorrection.created_at.desc())
+        .where(col(MeasurementCorrection.measurement_id).in_(ids))
+        .order_by(col(MeasurementCorrection.created_at).desc())
     ).all()
     return corrections

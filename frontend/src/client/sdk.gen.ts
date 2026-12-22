@@ -3,7 +3,7 @@
 import type { CancelablePromise } from './core/CancelablePromise';
 import { OpenAPI } from './core/OpenAPI';
 import { request as __request } from './core/request';
-import type { AnalysesReadAnalysesData, AnalysesReadAnalysesResponse, AnalysesCreateAnalysisData, AnalysesCreateAnalysisResponse, AnalysesReadAnalysisData, AnalysesReadAnalysisResponse, AnalysesUpdateAnalysisData, AnalysesUpdateAnalysisResponse, AnalysesDeleteAnalysisData, AnalysesDeleteAnalysisResponse, ExperimentsReadExperimentsData, ExperimentsReadExperimentsResponse, ExperimentsCreateItemData, ExperimentsCreateItemResponse, ExperimentsReadExperimentData, ExperimentsReadExperimentResponse, ExperimentsUpdateItemData, ExperimentsUpdateItemResponse, ExperimentsDeleteExperimentData, ExperimentsDeleteExperimentResponse, ExperimentsSetExperimentMaterialsData, ExperimentsSetExperimentMaterialsResponse, ExperimentsSetExperimentSolutionsData, ExperimentsSetExperimentSolutionsResponse, ExperimentsReplaceExperimentSubstratesData, ExperimentsReplaceExperimentSubstratesResponse, LoginLoginAccessTokenData, LoginLoginAccessTokenResponse, LoginAuthConfigResponse, MaterialsReadMaterialsData, MaterialsReadMaterialsResponse, MaterialsCreateMaterialData, MaterialsCreateMaterialResponse, MaterialsReadMaterialData, MaterialsReadMaterialResponse, MaterialsUpdateMaterialData, MaterialsUpdateMaterialResponse, MaterialsDeleteMaterialData, MaterialsDeleteMaterialResponse, NomadGetNomadConfigResponse, NomadUploadFilesForNomadResponse, NomadAddMetadataToArchiveData, NomadAddMetadataToArchiveResponse, NomadPreviewMetadataFromArchiveData, NomadPreviewMetadataFromArchiveResponse, NomadDiscardUploadedArchiveData, NomadDiscardUploadedArchiveResponse, NomadUploadToNomadEndpointData, NomadUploadToNomadEndpointResponse, NomadCheckUploadStatusData, NomadCheckUploadStatusResponse, NomadTestNomadAuthResponse, NomadListNomadUploadLogData, NomadListNomadUploadLogResponse, NomadDownloadNomadUploadArchiveData, NomadDownloadNomadUploadArchiveResponse, PlaneFoldersReadPlaneFoldersData, PlaneFoldersReadPlaneFoldersResponse, PlaneFoldersCreatePlaneFolderData, PlaneFoldersCreatePlaneFolderResponse, PlaneFoldersUpdatePlaneFolderData, PlaneFoldersUpdatePlaneFolderResponse, PlaneFoldersDeletePlaneFolderData, PlaneFoldersDeletePlaneFolderResponse, PlanesReadPlanesData, PlanesReadPlanesResponse, PlanesCreatePlaneData, PlanesCreatePlaneResponse, PlanesReadPlaneData, PlanesReadPlaneResponse, PlanesUpdatePlaneData, PlanesUpdatePlaneResponse, PlanesDeletePlaneData, PlanesDeletePlaneResponse, PlanesSharePlaneData, PlanesSharePlaneResponse, PlanesUnsharePlaneData, PlanesUnsharePlaneResponse, PlanesSearchUsersData, PlanesSearchUsersResponse, PlanesCreateStickyNoteData, PlanesCreateStickyNoteResponse, PlanesReplaceStickyNotesData, PlanesReplaceStickyNotesResponse, PlanesUpdateStickyNoteData, PlanesUpdateStickyNoteResponse, PlanesDeleteStickyNoteData, PlanesDeleteStickyNoteResponse, PlanesCreateTextFieldData, PlanesCreateTextFieldResponse, PlanesReplaceTextFieldsData, PlanesReplaceTextFieldsResponse, PlanesUpdateTextFieldData, PlanesUpdateTextFieldResponse, PlanesDeleteTextFieldData, PlanesDeleteTextFieldResponse, PlanesCreateCollectionData, PlanesCreateCollectionResponse, PlanesReplaceCollectionsData, PlanesReplaceCollectionsResponse, PlanesUpdateCollectionData, PlanesUpdateCollectionResponse, PlanesDeleteCollectionData, PlanesDeleteCollectionResponse, PrivateCreateUserData, PrivateCreateUserResponse, ProcessesReadProcessesData, ProcessesReadProcessesResponse, ProcessesCreateProcessData, ProcessesCreateProcessResponse, ProcessesReadProcessData, ProcessesReadProcessResponse, ProcessesUpdateProcessData, ProcessesUpdateProcessResponse, ProcessesDeleteProcessData, ProcessesDeleteProcessResponse, ProcessesReadProcessRecipesData, ProcessesReadProcessRecipesResponse, ProcessesCreateProcessRecipeData, ProcessesCreateProcessRecipeResponse, ProcessesReplaceProcessRecipesData, ProcessesReplaceProcessRecipesResponse, ProcessesUpdateProcessRecipeData, ProcessesUpdateProcessRecipeResponse, ProcessesDeleteProcessRecipeData, ProcessesDeleteProcessRecipeResponse, ProcessesReadProcessStepsData, ProcessesReadProcessStepsResponse, ProcessesCreateProcessStepData, ProcessesCreateProcessStepResponse, ProcessesReplaceProcessStepsData, ProcessesReplaceProcessStepsResponse, ProcessesUpdateProcessStepData, ProcessesUpdateProcessStepResponse, ProcessesDeleteProcessStepData, ProcessesDeleteProcessStepResponse, ProcessesReadProcessStacksData, ProcessesReadProcessStacksResponse, ProcessesCreateProcessStackData, ProcessesCreateProcessStackResponse, ProcessesReplaceProcessStacksData, ProcessesReplaceProcessStacksResponse, ProcessesUpdateProcessStackData, ProcessesUpdateProcessStackResponse, ProcessesDeleteProcessStackData, ProcessesDeleteProcessStackResponse, ProcessesReadProcessInlineSubstratesData, ProcessesReadProcessInlineSubstratesResponse, ProcessesReplaceProcessInlineSubstratesData, ProcessesReplaceProcessInlineSubstratesResponse, ProcessesReadProcessSubstrateDimensionsData, ProcessesReadProcessSubstrateDimensionsResponse, ProcessesReplaceProcessSubstrateDimensionsData, ProcessesReplaceProcessSubstrateDimensionsResponse, ResultsReadResultsData, ResultsReadResultsResponse, ResultsCreateResultData, ResultsCreateResultResponse, ResultsReadResultData, ResultsReadResultResponse, ResultsUpdateResultData, ResultsUpdateResultResponse, ResultsDeleteResultData, ResultsDeleteResultResponse, ResultsReplaceMeasurementFilesData, ResultsReplaceMeasurementFilesResponse, ResultsReplaceDeviceGroupsData, ResultsReplaceDeviceGroupsResponse, SolutionsReadSolutionsData, SolutionsReadSolutionsResponse, SolutionsCreateItemData, SolutionsCreateItemResponse, SolutionsReadSolutionData, SolutionsReadSolutionResponse, SolutionsUpdateItemData, SolutionsUpdateItemResponse, SolutionsDeleteSolutionData, SolutionsDeleteSolutionResponse, StateReadStateResponse, StateUpdateStateData, StateUpdateStateResponse, StateGetBulkStateResponse, TrashListTrashResponse, TrashTrashEntityData, TrashTrashEntityResponse, TrashRestoreEntityData, TrashRestoreEntityResponse, TrashPurgeEntityData, TrashPurgeEntityResponse, TrashEmptyTrashResponse, UsersReadUsersData, UsersReadUsersResponse, UsersCreateUserData, UsersCreateUserResponse, UsersReadUserMeResponse, UsersDeleteUserMeResponse, UsersUpdateUserMeData, UsersUpdateUserMeResponse, UsersUpdatePasswordMeData, UsersUpdatePasswordMeResponse, UsersRegisterUserData, UsersRegisterUserResponse, UsersReadUserByIdData, UsersReadUserByIdResponse, UsersUpdateUserData, UsersUpdateUserResponse, UsersDeleteUserData, UsersDeleteUserResponse, UtilsTestEmailData, UtilsTestEmailResponse, UtilsHealthCheckResponse } from './types.gen';
+import type { AnalysesReadAnalysesData, AnalysesReadAnalysesResponse, AnalysesCreateAnalysisData, AnalysesCreateAnalysisResponse, AnalysesReadAnalysisData, AnalysesReadAnalysisResponse, AnalysesUpdateAnalysisData, AnalysesUpdateAnalysisResponse, AnalysesDeleteAnalysisData, AnalysesDeleteAnalysisResponse, ExperimentsReadExperimentsData, ExperimentsReadExperimentsResponse, ExperimentsCreateItemData, ExperimentsCreateItemResponse, ExperimentsReadExperimentData, ExperimentsReadExperimentResponse, ExperimentsUpdateItemData, ExperimentsUpdateItemResponse, ExperimentsDeleteExperimentData, ExperimentsDeleteExperimentResponse, ExperimentsSetExperimentMaterialsData, ExperimentsSetExperimentMaterialsResponse, ExperimentsSetExperimentSolutionsData, ExperimentsSetExperimentSolutionsResponse, ExperimentsReplaceExperimentSubstratesData, ExperimentsReplaceExperimentSubstratesResponse, ExportExportExperimentZipData, ExportExportExperimentZipResponse, LoginLoginAccessTokenData, LoginLoginAccessTokenResponse, LoginAuthConfigResponse, MaterialsReadMaterialsData, MaterialsReadMaterialsResponse, MaterialsCreateMaterialData, MaterialsCreateMaterialResponse, MaterialsReadMaterialData, MaterialsReadMaterialResponse, MaterialsUpdateMaterialData, MaterialsUpdateMaterialResponse, MaterialsDeleteMaterialData, MaterialsDeleteMaterialResponse, MaterialsEnrichMaterialsFromPubchemData, MaterialsEnrichMaterialsFromPubchemResponse, NomadPrepareImportedArchiveData, NomadPrepareImportedArchiveResponse, NomadGetNomadConfigResponse, NomadUploadFilesForNomadResponse, NomadAddMetadataToArchiveData, NomadAddMetadataToArchiveResponse, NomadPreviewMetadataFromArchiveData, NomadPreviewMetadataFromArchiveResponse, NomadDiscardUploadedArchiveData, NomadDiscardUploadedArchiveResponse, NomadUploadToNomadEndpointData, NomadUploadToNomadEndpointResponse, NomadCheckUploadStatusData, NomadCheckUploadStatusResponse, NomadTestNomadAuthResponse, NomadListNomadUploadLogData, NomadListNomadUploadLogResponse, NomadDownloadNomadUploadArchiveData, NomadDownloadNomadUploadArchiveResponse, PlaneFoldersReadPlaneFoldersData, PlaneFoldersReadPlaneFoldersResponse, PlaneFoldersCreatePlaneFolderData, PlaneFoldersCreatePlaneFolderResponse, PlaneFoldersUpdatePlaneFolderData, PlaneFoldersUpdatePlaneFolderResponse, PlaneFoldersDeletePlaneFolderData, PlaneFoldersDeletePlaneFolderResponse, PlanesReadPlanesData, PlanesReadPlanesResponse, PlanesCreatePlaneData, PlanesCreatePlaneResponse, PlanesReadPlaneData, PlanesReadPlaneResponse, PlanesUpdatePlaneData, PlanesUpdatePlaneResponse, PlanesDeletePlaneData, PlanesDeletePlaneResponse, PlanesSharePlaneData, PlanesSharePlaneResponse, PlanesUnsharePlaneData, PlanesUnsharePlaneResponse, PlanesSearchUsersData, PlanesSearchUsersResponse, PlanesCreateStickyNoteData, PlanesCreateStickyNoteResponse, PlanesReplaceStickyNotesData, PlanesReplaceStickyNotesResponse, PlanesUpdateStickyNoteData, PlanesUpdateStickyNoteResponse, PlanesDeleteStickyNoteData, PlanesDeleteStickyNoteResponse, PlanesCreateTextFieldData, PlanesCreateTextFieldResponse, PlanesReplaceTextFieldsData, PlanesReplaceTextFieldsResponse, PlanesUpdateTextFieldData, PlanesUpdateTextFieldResponse, PlanesDeleteTextFieldData, PlanesDeleteTextFieldResponse, PlanesCreateCollectionData, PlanesCreateCollectionResponse, PlanesReplaceCollectionsData, PlanesReplaceCollectionsResponse, PlanesUpdateCollectionData, PlanesUpdateCollectionResponse, PlanesDeleteCollectionData, PlanesDeleteCollectionResponse, PrivateCreateUserData, PrivateCreateUserResponse, ProcessesReadProcessesData, ProcessesReadProcessesResponse, ProcessesCreateProcessData, ProcessesCreateProcessResponse, ProcessesReadProcessData, ProcessesReadProcessResponse, ProcessesUpdateProcessData, ProcessesUpdateProcessResponse, ProcessesDeleteProcessData, ProcessesDeleteProcessResponse, ProcessesReadProcessRecipesData, ProcessesReadProcessRecipesResponse, ProcessesCreateProcessRecipeData, ProcessesCreateProcessRecipeResponse, ProcessesReplaceProcessRecipesData, ProcessesReplaceProcessRecipesResponse, ProcessesUpdateProcessRecipeData, ProcessesUpdateProcessRecipeResponse, ProcessesDeleteProcessRecipeData, ProcessesDeleteProcessRecipeResponse, ProcessesReadProcessStepsData, ProcessesReadProcessStepsResponse, ProcessesCreateProcessStepData, ProcessesCreateProcessStepResponse, ProcessesReplaceProcessStepsData, ProcessesReplaceProcessStepsResponse, ProcessesUpdateProcessStepData, ProcessesUpdateProcessStepResponse, ProcessesDeleteProcessStepData, ProcessesDeleteProcessStepResponse, ProcessesReadProcessStacksData, ProcessesReadProcessStacksResponse, ProcessesCreateProcessStackData, ProcessesCreateProcessStackResponse, ProcessesReplaceProcessStacksData, ProcessesReplaceProcessStacksResponse, ProcessesUpdateProcessStackData, ProcessesUpdateProcessStackResponse, ProcessesDeleteProcessStackData, ProcessesDeleteProcessStackResponse, ProcessesReadProcessInlineSubstratesData, ProcessesReadProcessInlineSubstratesResponse, ProcessesReplaceProcessInlineSubstratesData, ProcessesReplaceProcessInlineSubstratesResponse, ProcessesReadProcessSubstrateDimensionsData, ProcessesReadProcessSubstrateDimensionsResponse, ProcessesReplaceProcessSubstrateDimensionsData, ProcessesReplaceProcessSubstrateDimensionsResponse, ResultsReadResultsData, ResultsReadResultsResponse, ResultsCreateResultData, ResultsCreateResultResponse, ResultsReadResultData, ResultsReadResultResponse, ResultsUpdateResultData, ResultsUpdateResultResponse, ResultsDeleteResultData, ResultsDeleteResultResponse, ResultsReplaceMeasurementFilesData, ResultsReplaceMeasurementFilesResponse, ResultsDeleteMeasurementFileData, ResultsDeleteMeasurementFileResponse, ResultsReplaceDeviceGroupsData, ResultsReplaceDeviceGroupsResponse, ResultsApplyMeasurementCorrectionData, ResultsApplyMeasurementCorrectionResponse, ResultsListMeasurementCorrectionsData, ResultsListMeasurementCorrectionsResponse, SolutionsReadSolutionsData, SolutionsReadSolutionsResponse, SolutionsCreateItemData, SolutionsCreateItemResponse, SolutionsReadSolutionData, SolutionsReadSolutionResponse, SolutionsUpdateItemData, SolutionsUpdateItemResponse, SolutionsDeleteSolutionData, SolutionsDeleteSolutionResponse, StateReadStateResponse, StateUpdateStateData, StateUpdateStateResponse, StateGetBulkStateResponse, TrashListTrashResponse, TrashTrashEntityData, TrashTrashEntityResponse, TrashRestoreEntityData, TrashRestoreEntityResponse, TrashPurgeEntityData, TrashPurgeEntityResponse, TrashEmptyTrashResponse, UsersReadUsersData, UsersReadUsersResponse, UsersCreateUserData, UsersCreateUserResponse, UsersReadUserMeResponse, UsersDeleteUserMeResponse, UsersUpdateUserMeData, UsersUpdateUserMeResponse, UsersUpdatePasswordMeData, UsersUpdatePasswordMeResponse, UsersRegisterUserData, UsersRegisterUserResponse, UsersReadUserByIdData, UsersReadUserByIdResponse, UsersUpdateUserData, UsersUpdateUserResponse, UsersDeleteUserData, UsersDeleteUserResponse, UtilsTestEmailData, UtilsTestEmailResponse, UtilsHealthCheckResponse, ZipExplorerInspectZipArchiveData, ZipExplorerInspectZipArchiveResponse, ZipExplorerParseMeasurementFilesData, ZipExplorerParseMeasurementFilesResponse, ZipExplorerImportMeasurementSourcesData, ZipExplorerImportMeasurementSourcesResponse, ZipExplorerListExperimentSourcesData, ZipExplorerListExperimentSourcesResponse, ZipExplorerDownloadSourceFileData, ZipExplorerDownloadSourceFileResponse } from './types.gen';
 
 export class AnalysesService {
     /**
@@ -28,7 +28,7 @@ export class AnalysesService {
             }
         });
     }
-    
+
     /**
      * Create Analysis
      * Create new analysis.
@@ -48,7 +48,7 @@ export class AnalysesService {
             }
         });
     }
-    
+
     /**
      * Read Analysis
      * Get analysis by ID.
@@ -69,7 +69,7 @@ export class AnalysesService {
             }
         });
     }
-    
+
     /**
      * Update Analysis
      * Update analysis.
@@ -93,7 +93,7 @@ export class AnalysesService {
             }
         });
     }
-    
+
     /**
      * Delete Analysis
      * Delete analysis and its refs.
@@ -139,7 +139,7 @@ export class ExperimentsService {
             }
         });
     }
-    
+
     /**
      * Create Item
      * Create new experiment.
@@ -159,7 +159,7 @@ export class ExperimentsService {
             }
         });
     }
-    
+
     /**
      * Read Experiment
      * Get experiment by ID.
@@ -180,7 +180,7 @@ export class ExperimentsService {
             }
         });
     }
-    
+
     /**
      * Update Item
      * Update experiment.
@@ -204,7 +204,7 @@ export class ExperimentsService {
             }
         });
     }
-    
+
     /**
      * Delete Experiment
      * Delete experiment.
@@ -225,7 +225,7 @@ export class ExperimentsService {
             }
         });
     }
-    
+
     /**
      * Set Experiment Materials
      * Replace the set of LabMaterials referenced by an experiment.
@@ -249,7 +249,7 @@ export class ExperimentsService {
             }
         });
     }
-    
+
     /**
      * Set Experiment Solutions
      * Replace the set of LabSolutions referenced by an experiment.
@@ -273,7 +273,7 @@ export class ExperimentsService {
             }
         });
     }
-    
+
     /**
      * Replace Experiment Substrates
      * Replace all substrates of an experiment (used by the snapshot sync).
@@ -292,6 +292,29 @@ export class ExperimentsService {
             },
             body: data.requestBody,
             mediaType: 'application/json',
+            errors: {
+                422: 'Validation Error'
+            }
+        });
+    }
+}
+
+export class ExportService {
+    /**
+     * Export Experiment Zip
+     * Download a local scientific ZIP export for an owned experiment.
+     * @param data The data for the request.
+     * @param data.experimentId
+     * @returns unknown Successful Response
+     * @throws ApiError
+     */
+    public static exportExperimentZip(data: ExportExportExperimentZipData): CancelablePromise<ExportExportExperimentZipResponse> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/api/v1/export/experiments/{experiment_id}',
+            path: {
+                experiment_id: data.experimentId
+            },
             errors: {
                 422: 'Validation Error'
             }
@@ -319,7 +342,7 @@ export class LoginService {
             }
         });
     }
-    
+
     /**
      * Auth Config
      * Return Keycloak configuration for the frontend keycloak-js client.
@@ -357,7 +380,7 @@ export class MaterialsService {
             }
         });
     }
-    
+
     /**
      * Create Material
      * Create new material.
@@ -377,7 +400,7 @@ export class MaterialsService {
             }
         });
     }
-    
+
     /**
      * Read Material
      * Get material by ID.
@@ -398,7 +421,7 @@ export class MaterialsService {
             }
         });
     }
-    
+
     /**
      * Update Material
      * Update material.
@@ -422,7 +445,7 @@ export class MaterialsService {
             }
         });
     }
-    
+
     /**
      * Delete Material
      * Delete material.
@@ -443,9 +466,59 @@ export class MaterialsService {
             }
         });
     }
+
+    /**
+     * Enrich Materials From Pubchem
+     * Backfill cached PubChem data across the caller's materials.
+     *
+     * Idempotent: rows already synced from their current CID are skipped unless
+     * `force` is set, so this is safe to re-run to pick up earlier failures.
+     * @param data The data for the request.
+     * @param data.force
+     * @returns unknown Successful Response
+     * @throws ApiError
+     */
+    public static enrichMaterialsFromPubchem(data: MaterialsEnrichMaterialsFromPubchemData = {}): CancelablePromise<MaterialsEnrichMaterialsFromPubchemResponse> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/api/v1/materials/enrich-pubchem',
+            query: {
+                force: data.force
+            },
+            errors: {
+                422: 'Validation Error'
+            }
+        });
+    }
 }
 
 export class NomadService {
+    /**
+     * Prepare Imported Archive
+     * Build a NOMAD archive for imported measurements from authoritative
+     * database state — effective values, exclusions and group membership — and
+     * resolve original source bytes server-side (no manual re-upload).
+     *
+     * Blocks (with a clear explanation) when a deposition cannot be represented
+     * safely: a partial FW/RV exclusion sharing one source, or a corrected scalar
+     * that would disagree with the unchanged raw file.
+     * @param data The data for the request.
+     * @param data.formData
+     * @returns unknown Successful Response
+     * @throws ApiError
+     */
+    public static prepareImportedArchive(data: NomadPrepareImportedArchiveData): CancelablePromise<NomadPrepareImportedArchiveResponse> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/api/v1/nomad/imported/prepare',
+            formData: data.formData,
+            mediaType: 'application/x-www-form-urlencoded',
+            errors: {
+                422: 'Validation Error'
+            }
+        });
+    }
+
     /**
      * Get Nomad Config
      * Get NOMAD configuration status.
@@ -461,7 +534,7 @@ export class NomadService {
             url: '/api/v1/nomad/config'
         });
     }
-    
+
     /**
      * Upload Files For Nomad
      * Upload files and create a temporary secure zip archive.
@@ -485,7 +558,7 @@ export class NomadService {
             url: '/api/v1/nomad/upload/files'
         });
     }
-    
+
     /**
      * Add Metadata To Archive
      * Add NOMAD metadata YAML files to an existing archive.
@@ -516,7 +589,7 @@ export class NomadService {
             }
         });
     }
-    
+
     /**
      * Preview Metadata From Archive
      * Preview NOMAD metadata YAML files from an existing archive.
@@ -545,7 +618,7 @@ export class NomadService {
             }
         });
     }
-    
+
     /**
      * Discard Uploaded Archive
      * Discard a previously created temporary archive from /upload/files.
@@ -565,7 +638,7 @@ export class NomadService {
             }
         });
     }
-    
+
     /**
      * Upload To Nomad Endpoint
      * Upload data to NOMAD.
@@ -595,7 +668,7 @@ export class NomadService {
             }
         });
     }
-    
+
     /**
      * Check Upload Status
      * Check the status of a NOMAD upload.
@@ -624,7 +697,7 @@ export class NomadService {
             }
         });
     }
-    
+
     /**
      * Test Nomad Auth
      * Test NOMAD authentication with configured credentials.
@@ -639,7 +712,7 @@ export class NomadService {
             url: '/api/v1/nomad/auth/test'
         });
     }
-    
+
     /**
      * List Nomad Upload Log
      * Central log of every NOMAD upload attempt (superuser only).
@@ -665,7 +738,7 @@ export class NomadService {
             }
         });
     }
-    
+
     /**
      * Download Nomad Upload Archive
      * Download the stashed archive of a (typically failed) upload (superuser only).
@@ -712,7 +785,7 @@ export class PlaneFoldersService {
             }
         });
     }
-    
+
     /**
      * Create Plane Folder
      * @param data The data for the request.
@@ -731,7 +804,7 @@ export class PlaneFoldersService {
             }
         });
     }
-    
+
     /**
      * Update Plane Folder
      * @param data The data for the request.
@@ -754,7 +827,7 @@ export class PlaneFoldersService {
             }
         });
     }
-    
+
     /**
      * Delete Plane Folder
      * @param data The data for the request.
@@ -798,7 +871,7 @@ export class PlanesService {
             }
         });
     }
-    
+
     /**
      * Create Plane
      * @param data The data for the request.
@@ -817,7 +890,7 @@ export class PlanesService {
             }
         });
     }
-    
+
     /**
      * Read Plane
      * @param data The data for the request.
@@ -837,7 +910,7 @@ export class PlanesService {
             }
         });
     }
-    
+
     /**
      * Update Plane
      * @param data The data for the request.
@@ -860,7 +933,7 @@ export class PlanesService {
             }
         });
     }
-    
+
     /**
      * Delete Plane
      * @param data The data for the request.
@@ -880,7 +953,7 @@ export class PlanesService {
             }
         });
     }
-    
+
     /**
      * Share Plane
      * @param data The data for the request.
@@ -903,7 +976,7 @@ export class PlanesService {
             }
         });
     }
-    
+
     /**
      * Unshare Plane
      * @param data The data for the request.
@@ -925,7 +998,7 @@ export class PlanesService {
             }
         });
     }
-    
+
     /**
      * Search Users
      * @param data The data for the request.
@@ -947,7 +1020,7 @@ export class PlanesService {
             }
         });
     }
-    
+
     /**
      * Create Sticky Note
      * @param data The data for the request.
@@ -970,7 +1043,7 @@ export class PlanesService {
             }
         });
     }
-    
+
     /**
      * Replace Sticky Notes
      * Replace all sticky notes of a plane.
@@ -994,7 +1067,7 @@ export class PlanesService {
             }
         });
     }
-    
+
     /**
      * Update Sticky Note
      * @param data The data for the request.
@@ -1019,7 +1092,7 @@ export class PlanesService {
             }
         });
     }
-    
+
     /**
      * Delete Sticky Note
      * @param data The data for the request.
@@ -1041,7 +1114,7 @@ export class PlanesService {
             }
         });
     }
-    
+
     /**
      * Create Text Field
      * @param data The data for the request.
@@ -1064,7 +1137,7 @@ export class PlanesService {
             }
         });
     }
-    
+
     /**
      * Replace Text Fields
      * Replace all text fields of a plane.
@@ -1088,7 +1161,7 @@ export class PlanesService {
             }
         });
     }
-    
+
     /**
      * Update Text Field
      * @param data The data for the request.
@@ -1113,7 +1186,7 @@ export class PlanesService {
             }
         });
     }
-    
+
     /**
      * Delete Text Field
      * @param data The data for the request.
@@ -1135,7 +1208,7 @@ export class PlanesService {
             }
         });
     }
-    
+
     /**
      * Create Collection
      * @param data The data for the request.
@@ -1158,7 +1231,7 @@ export class PlanesService {
             }
         });
     }
-    
+
     /**
      * Replace Collections
      * Reconcile the data collections of a plane against the request body.
@@ -1192,7 +1265,7 @@ export class PlanesService {
             }
         });
     }
-    
+
     /**
      * Update Collection
      * @param data The data for the request.
@@ -1217,7 +1290,7 @@ export class PlanesService {
             }
         });
     }
-    
+
     /**
      * Delete Collection
      * @param data The data for the request.
@@ -1286,7 +1359,7 @@ export class ProcessesService {
             }
         });
     }
-    
+
     /**
      * Create Process
      * Create new process.
@@ -1306,7 +1379,7 @@ export class ProcessesService {
             }
         });
     }
-    
+
     /**
      * Read Process
      * Get process by ID.
@@ -1327,7 +1400,7 @@ export class ProcessesService {
             }
         });
     }
-    
+
     /**
      * Update Process
      * Update process.
@@ -1351,7 +1424,7 @@ export class ProcessesService {
             }
         });
     }
-    
+
     /**
      * Delete Process
      * Delete process and all sub-resources.
@@ -1372,7 +1445,7 @@ export class ProcessesService {
             }
         });
     }
-    
+
     /**
      * Read Process Recipes
      * List solution recipes for a process.
@@ -1393,7 +1466,7 @@ export class ProcessesService {
             }
         });
     }
-    
+
     /**
      * Create Process Recipe
      * Add a solution recipe to a process.
@@ -1417,7 +1490,7 @@ export class ProcessesService {
             }
         });
     }
-    
+
     /**
      * Replace Process Recipes
      * Replace all solution recipes of a process.
@@ -1441,7 +1514,7 @@ export class ProcessesService {
             }
         });
     }
-    
+
     /**
      * Update Process Recipe
      * Replace a solution recipe (and its sub-items).
@@ -1467,7 +1540,7 @@ export class ProcessesService {
             }
         });
     }
-    
+
     /**
      * Delete Process Recipe
      * Delete a solution recipe.
@@ -1490,7 +1563,7 @@ export class ProcessesService {
             }
         });
     }
-    
+
     /**
      * Read Process Steps
      * List deposition steps for a process.
@@ -1511,7 +1584,7 @@ export class ProcessesService {
             }
         });
     }
-    
+
     /**
      * Create Process Step
      * Add a deposition step to a process.
@@ -1535,7 +1608,7 @@ export class ProcessesService {
             }
         });
     }
-    
+
     /**
      * Replace Process Steps
      * Replace all deposition steps of a process.
@@ -1559,7 +1632,7 @@ export class ProcessesService {
             }
         });
     }
-    
+
     /**
      * Update Process Step
      * Update a deposition step.
@@ -1585,7 +1658,7 @@ export class ProcessesService {
             }
         });
     }
-    
+
     /**
      * Delete Process Step
      * Delete a deposition step.
@@ -1608,7 +1681,7 @@ export class ProcessesService {
             }
         });
     }
-    
+
     /**
      * Read Process Stacks
      * List generated device stacks for a process.
@@ -1629,7 +1702,7 @@ export class ProcessesService {
             }
         });
     }
-    
+
     /**
      * Create Process Stack
      * Add a generated device stack to a process.
@@ -1653,7 +1726,7 @@ export class ProcessesService {
             }
         });
     }
-    
+
     /**
      * Replace Process Stacks
      * Replace all generated device stacks (and their layers) of a process.
@@ -1677,7 +1750,7 @@ export class ProcessesService {
             }
         });
     }
-    
+
     /**
      * Update Process Stack
      * Replace a generated stack (and its layers).
@@ -1703,7 +1776,7 @@ export class ProcessesService {
             }
         });
     }
-    
+
     /**
      * Delete Process Stack
      * Delete a generated stack.
@@ -1726,7 +1799,7 @@ export class ProcessesService {
             }
         });
     }
-    
+
     /**
      * Read Process Inline Substrates
      * List inline substrates defined directly on a process.
@@ -1747,7 +1820,7 @@ export class ProcessesService {
             }
         });
     }
-    
+
     /**
      * Replace Process Inline Substrates
      * Replace all inline substrates of a process.
@@ -1771,7 +1844,7 @@ export class ProcessesService {
             }
         });
     }
-    
+
     /**
      * Read Process Substrate Dimensions
      * List substrate dimension overrides for a process.
@@ -1792,7 +1865,7 @@ export class ProcessesService {
             }
         });
     }
-    
+
     /**
      * Replace Process Substrate Dimensions
      * Replace all substrate dimension overrides of a process.
@@ -1841,7 +1914,7 @@ export class ResultsService {
             }
         });
     }
-    
+
     /**
      * Create Result
      * Create new experiment results.
@@ -1865,7 +1938,7 @@ export class ResultsService {
             }
         });
     }
-    
+
     /**
      * Read Result
      * Get experiment results by ID.
@@ -1886,7 +1959,7 @@ export class ResultsService {
             }
         });
     }
-    
+
     /**
      * Update Result
      * Update experiment results.
@@ -1910,7 +1983,7 @@ export class ResultsService {
             }
         });
     }
-    
+
     /**
      * Delete Result
      * Delete experiment results.
@@ -1931,7 +2004,7 @@ export class ResultsService {
             }
         });
     }
-    
+
     /**
      * Replace Measurement Files
      * Replace all measurement files of a result (used by the snapshot sync).
@@ -1955,10 +2028,42 @@ export class ResultsService {
             }
         });
     }
-    
+
+    /**
+     * Delete Measurement File
+     * Explicitly delete one measurement (its correction history cascades).
+     *
+     * The snapshot replace is upsert-only (never deletes), so removing individual
+     * measurements requires this explicit, authorized operation. It never touches
+     * the result's NOMAD upload history or the original imported source files.
+     * @param data The data for the request.
+     * @param data.id
+     * @param data.fileId
+     * @returns unknown Successful Response
+     * @throws ApiError
+     */
+    public static deleteMeasurementFile(data: ResultsDeleteMeasurementFileData): CancelablePromise<ResultsDeleteMeasurementFileResponse> {
+        return __request(OpenAPI, {
+            method: 'DELETE',
+            url: '/api/v1/results/{id}/measurement-files/{file_id}',
+            path: {
+                id: data.id,
+                file_id: data.fileId
+            },
+            errors: {
+                422: 'Validation Error'
+            }
+        });
+    }
+
     /**
      * Replace Device Groups
      * Replace all device groups of a result (used by the snapshot sync).
+     *
+     * Upserts by id: existing groups are updated in place (preserving the
+     * ``MeasurementFile.device_group_id`` references on unchanged groups), new
+     * groups are created, and removed groups are deleted (their measurements
+     * survive, becoming unassigned via ``ON DELETE SET NULL``).
      * @param data The data for the request.
      * @param data.id
      * @param data.requestBody
@@ -1974,6 +2079,54 @@ export class ResultsService {
             },
             body: data.requestBody,
             mediaType: 'application/json',
+            errors: {
+                422: 'Validation Error'
+            }
+        });
+    }
+
+    /**
+     * Apply Measurement Correction
+     * Apply one correction to a measurement and record its traceable history.
+     *
+     * Atomic: the effective value/exclusion changes in the same transaction as the
+     * history row. Original source bytes and hashes are never modified.
+     * @param data The data for the request.
+     * @param data.id
+     * @param data.requestBody
+     * @returns MeasurementCorrectionPublic Successful Response
+     * @throws ApiError
+     */
+    public static applyMeasurementCorrection(data: ResultsApplyMeasurementCorrectionData): CancelablePromise<ResultsApplyMeasurementCorrectionResponse> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/api/v1/results/{id}/corrections',
+            path: {
+                id: data.id
+            },
+            body: data.requestBody,
+            mediaType: 'application/json',
+            errors: {
+                422: 'Validation Error'
+            }
+        });
+    }
+
+    /**
+     * List Measurement Corrections
+     * List the correction history for a result's measurements (newest first).
+     * @param data The data for the request.
+     * @param data.id
+     * @returns MeasurementCorrectionPublic Successful Response
+     * @throws ApiError
+     */
+    public static listMeasurementCorrections(data: ResultsListMeasurementCorrectionsData): CancelablePromise<ResultsListMeasurementCorrectionsResponse> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/api/v1/results/{id}/corrections',
+            path: {
+                id: data.id
+            },
             errors: {
                 422: 'Validation Error'
             }
@@ -2004,7 +2157,7 @@ export class SolutionsService {
             }
         });
     }
-    
+
     /**
      * Create Item
      * Create new solution.
@@ -2024,7 +2177,7 @@ export class SolutionsService {
             }
         });
     }
-    
+
     /**
      * Read Solution
      * Get solution by ID.
@@ -2045,7 +2198,7 @@ export class SolutionsService {
             }
         });
     }
-    
+
     /**
      * Update Item
      * Update solution.
@@ -2069,7 +2222,7 @@ export class SolutionsService {
             }
         });
     }
-    
+
     /**
      * Delete Solution
      * Delete solution.
@@ -2105,7 +2258,7 @@ export class StateService {
             url: '/api/v1/state/'
         });
     }
-    
+
     /**
      * Update State
      * Persist UI-only preferences. Only ``ui_prefs`` is accepted.
@@ -2125,7 +2278,7 @@ export class StateService {
             }
         });
     }
-    
+
     /**
      * Get Bulk State
      * Load all user entities in a single request.
@@ -2160,7 +2313,7 @@ export class TrashService {
             url: '/api/v1/trash/'
         });
     }
-    
+
     /**
      * Trash Entity
      * Soft-delete an entity + its downward closure (finished uploads skipped).
@@ -2180,7 +2333,7 @@ export class TrashService {
             }
         });
     }
-    
+
     /**
      * Restore Entity
      * Restore an entity + its whole deletion batch, re-attached to the
@@ -2205,7 +2358,7 @@ export class TrashService {
             }
         });
     }
-    
+
     /**
      * Purge Entity
      * Permanently delete a single trashed entity (cascades).
@@ -2228,7 +2381,7 @@ export class TrashService {
             }
         });
     }
-    
+
     /**
      * Empty Trash
      * Permanently delete everything in the user's trash.
@@ -2266,7 +2419,7 @@ export class UsersService {
             }
         });
     }
-    
+
     /**
      * Create User
      * Create new user.
@@ -2286,7 +2439,7 @@ export class UsersService {
             }
         });
     }
-    
+
     /**
      * Read User Me
      * Get current user.
@@ -2299,7 +2452,7 @@ export class UsersService {
             url: '/api/v1/users/me'
         });
     }
-    
+
     /**
      * Delete User Me
      * Delete own user.
@@ -2312,7 +2465,7 @@ export class UsersService {
             url: '/api/v1/users/me'
         });
     }
-    
+
     /**
      * Update User Me
      * Update own user.
@@ -2332,7 +2485,7 @@ export class UsersService {
             }
         });
     }
-    
+
     /**
      * Update Password Me
      * Update own password.
@@ -2352,7 +2505,7 @@ export class UsersService {
             }
         });
     }
-    
+
     /**
      * Register User
      * Create new user without the need to be logged in.
@@ -2372,7 +2525,7 @@ export class UsersService {
             }
         });
     }
-    
+
     /**
      * Read User By Id
      * Get a specific user by id.
@@ -2393,7 +2546,7 @@ export class UsersService {
             }
         });
     }
-    
+
     /**
      * Update User
      * Update a user.
@@ -2417,7 +2570,7 @@ export class UsersService {
             }
         });
     }
-    
+
     /**
      * Delete User
      * Delete a user.
@@ -2461,7 +2614,7 @@ export class UtilsService {
             }
         });
     }
-    
+
     /**
      * Health Check
      * @returns boolean Successful Response
@@ -2471,6 +2624,139 @@ export class UtilsService {
         return __request(OpenAPI, {
             method: 'GET',
             url: '/api/v1/utils/health-check/'
+        });
+    }
+}
+
+export class ZipExplorerService {
+    /**
+     * Inspect Zip Archive
+     * Inspect a single ZIP archive in memory (read-only).
+     *
+     * Authentication is required; the archive is never persisted and no Plains
+     * data is modified. Returns a bounded inventory + previews for text files.
+     * @param data The data for the request.
+     * @param data.formData
+     * @returns unknown Successful Response
+     * @throws ApiError
+     */
+    public static inspectZipArchive(data: ZipExplorerInspectZipArchiveData): CancelablePromise<ZipExplorerInspectZipArchiveResponse> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/api/v1/zip-explorer/inspect',
+            formData: data.formData,
+            mediaType: 'multipart/form-data',
+            errors: {
+                422: 'Validation Error'
+            }
+        });
+    }
+
+    /**
+     * Parse Measurement Files
+     * Parse uploaded files (ZIP archives and/or individual CHOSE text files)
+     * into structured measurements. Read-only — never persists Results.
+     *
+     * ZIP archives are expanded in memory (secure limits apply). When ``stage`` is
+     * true (the default), original raw files (CHOSE JV plus other recognised text
+     * entries) are staged into the caller's temporary NOMAD upload archive,
+     * *appending* to ``archive_path`` when one is given so successive drops
+     * preserve every file. When ``stage`` is false this is a pure exploratory
+     * parse: no NOMAD archive is created or modified, and basename collisions are
+     * returned as warnings instead of a hard error.
+     *
+     * ``paths`` optionally carries the client-side relative path for each entry in
+     * ``files`` (e.g. files selected from a directory), preserving the original
+     * relative location for provenance. It is ignored for ZIP archives, whose
+     * entries already carry their own paths.
+     * @param data The data for the request.
+     * @param data.formData
+     * @returns unknown Successful Response
+     * @throws ApiError
+     */
+    public static parseMeasurementFiles(data: ZipExplorerParseMeasurementFilesData = {}): CancelablePromise<ZipExplorerParseMeasurementFilesResponse> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/api/v1/zip-explorer/parse',
+            formData: data.formData,
+            mediaType: 'multipart/form-data',
+            errors: {
+                422: 'Validation Error'
+            }
+        });
+    }
+
+    /**
+     * Import Measurement Sources
+     * Confirm an import: persist original source files and return structured
+     * measurements linked to their source evidence.
+     *
+     * The operation is bound to ``(import_id, experiment_id)`` and the
+     * authorized owner. Retrying the same operation reuses the already-stored
+     * sources after verifying the incoming dataset is equivalent (same relative
+     * paths, sizes and SHA-256); a conflicting or cross-experiment reuse is
+     * rejected.
+     *
+     * ``selected_paths`` optionally restricts the import to a subset of the
+     * archive: only sources whose complete original relative path is listed are
+     * stored, and only their measurements are returned. An empty list imports
+     * everything (the historical behavior).
+     * @param data The data for the request.
+     * @param data.formData
+     * @returns unknown Successful Response
+     * @throws ApiError
+     */
+    public static importMeasurementSources(data: ZipExplorerImportMeasurementSourcesData): CancelablePromise<ZipExplorerImportMeasurementSourcesResponse> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/api/v1/zip-explorer/import',
+            formData: data.formData,
+            mediaType: 'multipart/form-data',
+            errors: {
+                422: 'Validation Error'
+            }
+        });
+    }
+
+    /**
+     * List Experiment Sources
+     * List original source files stored for an experiment (owner/superuser).
+     * @param data The data for the request.
+     * @param data.experimentId
+     * @returns unknown Successful Response
+     * @throws ApiError
+     */
+    public static listExperimentSources(data: ZipExplorerListExperimentSourcesData): CancelablePromise<ZipExplorerListExperimentSourcesResponse> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/api/v1/zip-explorer/experiments/{experiment_id}/sources',
+            path: {
+                experiment_id: data.experimentId
+            },
+            errors: {
+                422: 'Validation Error'
+            }
+        });
+    }
+
+    /**
+     * Download Source File
+     * Authenticated retrieval of an original source file (owner/superuser).
+     * @param data The data for the request.
+     * @param data.sourceId
+     * @returns unknown Successful Response
+     * @throws ApiError
+     */
+    public static downloadSourceFile(data: ZipExplorerDownloadSourceFileData): CancelablePromise<ZipExplorerDownloadSourceFileResponse> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/api/v1/zip-explorer/sources/{source_id}/download',
+            path: {
+                source_id: data.sourceId
+            },
+            errors: {
+                422: 'Validation Error'
+            }
         });
     }
 }

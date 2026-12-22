@@ -149,10 +149,10 @@ def create_process_recipe(
     recipe = ProcessSolutionRecipe(**recipe_data, process_id=id)
     session.add(recipe)
     session.flush()
-    for s in recipe_in.solvents:
-        session.add(RecipeSolvent(**s.model_dump(), recipe_id=recipe.id))
-    for s in recipe_in.solutes:
-        session.add(RecipeSolute(**s.model_dump(), recipe_id=recipe.id))
+    for solvent in recipe_in.solvents:
+        session.add(RecipeSolvent(**solvent.model_dump(), recipe_id=recipe.id))
+    for solute in recipe_in.solutes:
+        session.add(RecipeSolute(**solute.model_dump(), recipe_id=recipe.id))
     for a in recipe_in.added_solutions:
         session.add(RecipeAddedSolution(**a.model_dump(), recipe_id=recipe.id))
     session.commit()
@@ -180,17 +180,17 @@ def update_process_recipe(
     ).items():
         setattr(recipe, field, value)
     # Replace nested items
-    for child in list(recipe.solvents):
-        session.delete(child)
-    for child in list(recipe.solutes):
-        session.delete(child)
-    for child in list(recipe.added_solutions):
-        session.delete(child)
+    for existing_solvent in list(recipe.solvents):
+        session.delete(existing_solvent)
+    for existing_solute in list(recipe.solutes):
+        session.delete(existing_solute)
+    for added_solution in list(recipe.added_solutions):
+        session.delete(added_solution)
     session.flush()
-    for s in recipe_in.solvents:
-        session.add(RecipeSolvent(**s.model_dump(), recipe_id=recipe.id))
-    for s in recipe_in.solutes:
-        session.add(RecipeSolute(**s.model_dump(), recipe_id=recipe.id))
+    for solvent in recipe_in.solvents:
+        session.add(RecipeSolvent(**solvent.model_dump(), recipe_id=recipe.id))
+    for solute in recipe_in.solutes:
+        session.add(RecipeSolute(**solute.model_dump(), recipe_id=recipe.id))
     for a in recipe_in.added_solutions:
         session.add(RecipeAddedSolution(**a.model_dump(), recipe_id=recipe.id))
     session.commit()
@@ -326,8 +326,8 @@ def update_process_stack(
         raise HTTPException(status_code=404, detail="Stack not found")
     for field, value in stack_in.model_dump(exclude={"id", "layers"}).items():
         setattr(stack, field, value)
-    for layer in list(stack.layers):
-        session.delete(layer)
+    for existing_layer in list(stack.layers):
+        session.delete(existing_layer)
     session.flush()
     for layer in stack_in.layers:
         session.add(ProcessGeneratedStackLayer(**layer.model_dump(), stack_id=stack.id))
@@ -369,10 +369,10 @@ def _persist_recipe(
     )
     session.add(recipe)
     session.flush()
-    for s in recipe_in.solvents:
-        session.add(RecipeSolvent(**s.model_dump(), recipe_id=recipe.id))
-    for s in recipe_in.solutes:
-        session.add(RecipeSolute(**s.model_dump(), recipe_id=recipe.id))
+    for solvent in recipe_in.solvents:
+        session.add(RecipeSolvent(**solvent.model_dump(), recipe_id=recipe.id))
+    for solute in recipe_in.solutes:
+        session.add(RecipeSolute(**solute.model_dump(), recipe_id=recipe.id))
     for a in recipe_in.added_solutions:
         session.add(RecipeAddedSolution(**a.model_dump(), recipe_id=recipe.id))
     return recipe

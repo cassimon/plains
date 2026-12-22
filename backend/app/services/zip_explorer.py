@@ -204,9 +204,7 @@ def _preview_text(raw: bytes, limits: ZipExploreLimits) -> tuple[str, bool]:
     return joined, truncated
 
 
-def inspect_zip(
-    data: bytes, limits: ZipExploreLimits | None = None
-) -> dict[str, Any]:
+def inspect_zip(data: bytes, limits: ZipExploreLimits | None = None) -> dict[str, Any]:
     """Inspect a ZIP archive held entirely in memory.
 
     Returns a plain dict suitable for JSON serialisation. Raises
@@ -272,9 +270,7 @@ def inspect_zip(
         return {
             "file_count": file_count,
             "total_uncompressed_bytes": sum(e["size"] for e in entries),
-            "recognized_files": len(
-                [e for e in entries if e["recognized"]]
-            ),
+            "recognized_files": len([e for e in entries if e["recognized"]]),
             "previewed_files": previewed,
             "warnings": warnings,
             "entries": entries,

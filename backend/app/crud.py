@@ -1,8 +1,8 @@
 import uuid
 from datetime import datetime, timedelta, timezone
-from typing import Any
+from typing import Any, TypeVar
 
-from sqlmodel import Session, col, select
+from sqlmodel import Session, SQLModel, col, select
 
 from app.core.config import settings
 from app.core.security import get_password_hash, verify_password
@@ -52,8 +52,10 @@ from app.models import (
 )
 from app.services.nomad import purge_stash_file
 
+_Model = TypeVar("_Model", bound=SQLModel)
 
-def _apply_update(session: Session, db_obj: Any, update_in: Any) -> Any:
+
+def _apply_update(session: Session, db_obj: _Model, update_in: SQLModel) -> _Model:
     db_obj.sqlmodel_update(update_in.model_dump(exclude_unset=True))
     session.add(db_obj)
     session.commit()

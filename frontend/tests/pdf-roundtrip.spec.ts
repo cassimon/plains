@@ -18,8 +18,8 @@
  */
 
 import { expect, test } from "@playwright/test"
-import { PDF_SCHEMA_VERSION } from "../src/lib/pdfSchema"
 import type { Experiment, Process } from "@/store/AppContext"
+import { PDF_SCHEMA_VERSION } from "../src/lib/pdfSchema"
 
 // ── Fixtures (ids are stable so we can address individual form fields) ────────
 const RID = "11111111-1111-4111-8111-111111111111" // lab recipe
@@ -562,8 +562,9 @@ test("migration ladder: a v2 experiment payload still imports, with its dates wi
 
   const result = await page.evaluate(
     async ({ processFixture, experimentFixture }) => {
+      const schemaPath = "/src/lib/pdfSchema.ts"
       const schema = (await import(
-        /* @vite-ignore */ "/src/lib/pdfSchema.ts"
+        /* @vite-ignore */ schemaPath
       )) as typeof import("@/lib/pdfSchema")
 
       // What a PDF exported before this change looks like: schemaVersion 2, and
@@ -624,17 +625,21 @@ test("new editable fields round-trip: solvent ratio, quenching, substrate name, 
 
   const result = await page.evaluate(
     async ({ processFixture, experimentFixture, ids }) => {
+      const expPath = "/src/lib/processExport.ts"
+      const impPath = "/src/lib/pdfImport.ts"
+      const schemaPath = "/src/lib/pdfSchema.ts"
+      const choicesPath = "/src/lib/stageStepChoices.ts"
       const exp = (await import(
-        /* @vite-ignore */ "/src/lib/processExport.ts"
+        /* @vite-ignore */ expPath
       )) as typeof import("@/lib/processExport")
       const imp = (await import(
-        /* @vite-ignore */ "/src/lib/pdfImport.ts"
+        /* @vite-ignore */ impPath
       )) as typeof import("@/lib/pdfImport")
       const schema = (await import(
-        /* @vite-ignore */ "/src/lib/pdfSchema.ts"
+        /* @vite-ignore */ schemaPath
       )) as typeof import("@/lib/pdfSchema")
       const choices = (await import(
-        /* @vite-ignore */ "/src/lib/stageStepChoices.ts"
+        /* @vite-ignore */ choicesPath
       )) as typeof import("@/lib/stageStepChoices")
 
       const bytes = await exp.buildExperimentPdf({

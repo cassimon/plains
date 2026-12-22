@@ -1,8 +1,17 @@
+"""Persisted and API models.
+
+Compatibility notes: partial-update models deliberately widen required create
+fields to allow None. SQLModel's Field typing accepts type classes, while its
+runtime and SQLAlchemy also accept instantiated types (needed for timezone=True).
+The local assignment/call-overload exceptions below preserve validation and DDL;
+see docs/WO_FIX_05_REPORT.md for the compatibility checks.
+"""
+
 import uuid
 from datetime import datetime, timezone
 from typing import Any, Optional
 
-from pydantic import ConfigDict, EmailStr
+from pydantic import EmailStr
 from sqlalchemy import Column, DateTime, Index, UniqueConstraint, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlmodel import Field, Relationship, SQLModel
@@ -66,9 +75,9 @@ class User(UserBase, table=True):
     nomad_sub: str | None = Field(default=None, unique=True, index=True)
     nomad_name: str | None = Field(default=None)
     nomad_email: str | None = Field(default=None)
-    created_at: datetime | None = Field(
+    created_at: datetime | None = Field(  # type: ignore[call-overload]  # SQLModel omits type instances.
         default_factory=get_datetime_utc,
-        sa_type=DateTime(timezone=True),  # type: ignore
+        sa_type=DateTime(timezone=True),
     )
     materials: list["LabMaterial"] = Relationship(
         back_populates="owner", cascade_delete=True
@@ -119,8 +128,8 @@ class PlaneCreate(ClientIdCreate, PlaneBase):
 
 
 class PlaneUpdate(PlaneBase):
-    name: str | None = Field(default=None, min_length=1, max_length=255)
-    position: int | None = None
+    name: str | None = Field(default=None, min_length=1, max_length=255)  # type: ignore[assignment]  # Partial update permits None.
+    position: int | None = None  # type: ignore[assignment]  # Partial update permits None.
 
 
 class Plane(PlaneBase, table=True):
@@ -133,7 +142,7 @@ class Plane(PlaneBase, table=True):
         default=None, foreign_key="planefolder.id", ondelete="SET NULL", nullable=True
     )
     folder: Optional["PlaneFolder"] = Relationship(back_populates="planes")
-    created_at: datetime | None = Field(
+    created_at: datetime | None = Field(  # type: ignore[call-overload]  # SQLModel omits type instances.
         default_factory=get_datetime_utc,
         sa_type=DateTime(timezone=True),
     )
@@ -163,7 +172,7 @@ class PlaneShare(SQLModel, table=True):
     user_id: uuid.UUID = Field(
         foreign_key="user.id", nullable=False, ondelete="CASCADE"
     )
-    created_at: datetime | None = Field(
+    created_at: datetime | None = Field(  # type: ignore[call-overload]  # SQLModel omits type instances.
         default_factory=get_datetime_utc,
         sa_type=DateTime(timezone=True),
     )
@@ -218,7 +227,7 @@ class StickyNote(StickyNoteBase, table=True):
     plane_id: uuid.UUID = Field(
         foreign_key="plane.id", nullable=False, ondelete="CASCADE"
     )
-    created_at: datetime | None = Field(
+    created_at: datetime | None = Field(  # type: ignore[call-overload]  # SQLModel omits type instances.
         default_factory=get_datetime_utc, sa_type=DateTime(timezone=True)
     )
     plane: Plane | None = Relationship(back_populates="sticky_notes")
@@ -248,7 +257,7 @@ class TextField(TextFieldBase, table=True):
     plane_id: uuid.UUID = Field(
         foreign_key="plane.id", nullable=False, ondelete="CASCADE"
     )
-    created_at: datetime | None = Field(
+    created_at: datetime | None = Field(  # type: ignore[call-overload]  # SQLModel omits type instances.
         default_factory=get_datetime_utc, sa_type=DateTime(timezone=True)
     )
     plane: Plane | None = Relationship(back_populates="text_fields")
@@ -272,7 +281,7 @@ class DataCollectionCreate(ClientIdCreate, DataCollectionBase):
 
 
 class DataCollectionUpdate(DataCollectionBase):
-    name: str | None = Field(default=None, min_length=1, max_length=255)
+    name: str | None = Field(default=None, min_length=1, max_length=255)  # type: ignore[assignment]  # Partial update permits None.
 
 
 class DataCollection(DataCollectionBase, table=True):
@@ -281,7 +290,7 @@ class DataCollection(DataCollectionBase, table=True):
     plane_id: uuid.UUID = Field(
         foreign_key="plane.id", nullable=False, ondelete="CASCADE"
     )
-    created_at: datetime | None = Field(
+    created_at: datetime | None = Field(  # type: ignore[call-overload]  # SQLModel omits type instances.
         default_factory=get_datetime_utc, sa_type=DateTime(timezone=True)
     )
     plane: Plane | None = Relationship(back_populates="collections")
@@ -319,8 +328,8 @@ class PlaneFolderCreate(ClientIdCreate, PlaneFolderBase):
 
 
 class PlaneFolderUpdate(PlaneFolderBase):
-    name: str | None = Field(default=None, min_length=1, max_length=255)
-    position: int | None = None
+    name: str | None = Field(default=None, min_length=1, max_length=255)  # type: ignore[assignment]  # Partial update permits None.
+    position: int | None = None  # type: ignore[assignment]  # Partial update permits None.
 
 
 class PlaneFolder(PlaneFolderBase, table=True):
@@ -330,7 +339,7 @@ class PlaneFolder(PlaneFolderBase, table=True):
         foreign_key="user.id", nullable=False, ondelete="CASCADE"
     )
     owner: User | None = Relationship(back_populates="plane_folders")
-    created_at: datetime | None = Field(
+    created_at: datetime | None = Field(  # type: ignore[call-overload]  # SQLModel omits type instances.
         default_factory=get_datetime_utc,
         sa_type=DateTime(timezone=True),
     )
@@ -379,7 +388,7 @@ class LabMaterialCreate(ClientIdCreate, LabMaterialBase):
 
 
 class LabMaterialUpdate(LabMaterialBase):
-    name: str | None = Field(default=None, min_length=1, max_length=255)
+    name: str | None = Field(default=None, min_length=1, max_length=255)  # type: ignore[assignment]  # Partial update permits None.
 
 
 class LabMaterial(LabMaterialBase, table=True):
@@ -404,7 +413,7 @@ class LabMaterial(LabMaterialBase, table=True):
         foreign_key="user.id", nullable=False, ondelete="CASCADE"
     )
     owner: User | None = Relationship(back_populates="materials")
-    created_at: datetime | None = Field(
+    created_at: datetime | None = Field(  # type: ignore[call-overload]  # SQLModel omits type instances.
         default_factory=get_datetime_utc,
         sa_type=DateTime(timezone=True),
     )
@@ -434,7 +443,7 @@ class LabMaterial(LabMaterialBase, table=True):
     pubchem_name: str | None = Field(default=None, max_length=255)
     monoisotopic_mass: float | None = None
     # Set only on a successful fetch, so a failed one stays retryable.
-    pubchem_synced_at: datetime | None = Field(
+    pubchem_synced_at: datetime | None = Field(  # type: ignore[call-overload]  # SQLModel omits type instances.
         default=None, sa_type=DateTime(timezone=True)
     )
     # Which CID the cached data above actually came from. Needed as its own
@@ -523,7 +532,7 @@ class LabSolutionBase(SQLModel):
     # (preparation + before-use), which 255 characters truncates.
     handling: str | None = None
     storage: str | None = Field(default=None, max_length=255)
-    creation_time: datetime | None = Field(
+    creation_time: datetime | None = Field(  # type: ignore[call-overload]  # SQLModel omits type instances.
         default=None, sa_type=DateTime(timezone=True)
     )
     notes: str | None = None
@@ -548,7 +557,7 @@ class LabSolutionCreate(ClientIdCreate, LabSolutionBase):
 
 
 class LabSolutionUpdate(LabSolutionBase):
-    name: str | None = Field(default=None, min_length=1, max_length=255)
+    name: str | None = Field(default=None, min_length=1, max_length=255)  # type: ignore[assignment]  # Partial update permits None.
 
 
 class LabSolution(LabSolutionBase, table=True):
@@ -568,7 +577,7 @@ class LabSolution(LabSolutionBase, table=True):
         foreign_key="user.id", nullable=False, ondelete="CASCADE"
     )
     owner: User | None = Relationship(back_populates="solutions")
-    created_at: datetime | None = Field(
+    created_at: datetime | None = Field(  # type: ignore[call-overload]  # SQLModel omits type instances.
         default_factory=get_datetime_utc,
         sa_type=DateTime(timezone=True),
     )
@@ -612,7 +621,7 @@ class ProcessCreate(ClientIdCreate, ProcessBase):
 
 
 class ProcessUpdate(ProcessBase):
-    name: str | None = Field(default=None, min_length=1, max_length=255)
+    name: str | None = Field(default=None, min_length=1, max_length=255)  # type: ignore[assignment]  # Partial update permits None.
 
 
 class Process(ProcessBase, table=True):
@@ -622,7 +631,7 @@ class Process(ProcessBase, table=True):
         foreign_key="user.id", nullable=False, ondelete="CASCADE"
     )
     owner: User | None = Relationship(back_populates="processes")
-    created_at: datetime | None = Field(
+    created_at: datetime | None = Field(  # type: ignore[call-overload]  # SQLModel omits type instances.
         default_factory=get_datetime_utc, sa_type=DateTime(timezone=True)
     )
     frontend_data: dict[str, Any] | None = _jsonb_field()
@@ -1084,7 +1093,7 @@ class ExperimentCreate(ClientIdCreate, ExperimentBase):
 
 
 class ExperimentUpdate(ExperimentBase):
-    name: str | None = Field(default=None, min_length=1, max_length=255)
+    name: str | None = Field(default=None, min_length=1, max_length=255)  # type: ignore[assignment]  # Partial update permits None.
 
 
 class Experiment(ExperimentBase, table=True):
@@ -1094,7 +1103,7 @@ class Experiment(ExperimentBase, table=True):
         foreign_key="user.id", nullable=False, ondelete="CASCADE"
     )
     owner: User | None = Relationship(back_populates="experiments")
-    created_at: datetime | None = Field(
+    created_at: datetime | None = Field(  # type: ignore[call-overload]  # SQLModel omits type instances.
         default_factory=get_datetime_utc,
         sa_type=DateTime(timezone=True),
     )
@@ -1170,7 +1179,9 @@ class MeasurementFileBase(SQLModel):
     # datasets). Null/unknown is the default for pre-existing rows and for
     # measurements parsed by the native scanner, which does not set these.
     direction: str | None = Field(default=None, max_length=8)
-    in_summary: bool | None = None  # None = unknown, True = in summary, False = additional
+    in_summary: bool | None = (
+        None  # None = unknown, True = in summary, False = additional
+    )
     batch: str | None = Field(default=None, max_length=255)
     substrate_group: str | None = Field(default=None, max_length=255)
     # Durable provenance. ``source_file_id`` links a measurement to its
@@ -1254,7 +1265,7 @@ class ExperimentResultsBase(SQLModel):
     grouping_strategy: str | None = Field(default=None, max_length=50)
     matching_strategy: str | None = Field(default=None, max_length=50)
     nomad_upload_id: str | None = Field(default=None, max_length=255)
-    nomad_upload_time: datetime | None = Field(
+    nomad_upload_time: datetime | None = Field(  # type: ignore[call-overload]  # SQLModel omits type instances.
         default=None, sa_type=DateTime(timezone=True)
     )
     nomad_upload_status: str | None = Field(default=None, max_length=50)
@@ -1280,7 +1291,7 @@ class ExperimentResults(ExperimentResultsBase, table=True):
         foreign_key="user.id", nullable=False, ondelete="CASCADE"
     )
     owner: User | None = Relationship(back_populates="results")
-    created_at: datetime | None = Field(
+    created_at: datetime | None = Field(  # type: ignore[call-overload]  # SQLModel omits type instances.
         default_factory=get_datetime_utc,
         sa_type=DateTime(timezone=True),
     )
@@ -1330,7 +1341,7 @@ class ImportedSourceFileBase(SQLModel):
 class ImportedSourceFile(ImportedSourceFileBase, table=True):
     __tablename__ = "imported_source_file"
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
-    created_at: datetime | None = Field(
+    created_at: datetime | None = Field(  # type: ignore[call-overload]  # SQLModel omits type instances.
         default_factory=get_datetime_utc,
         sa_type=DateTime(timezone=True),
     )
@@ -1372,7 +1383,7 @@ class MeasurementCorrectionBase(SQLModel):
 class MeasurementCorrection(MeasurementCorrectionBase, table=True):
     __tablename__ = "measurement_correction"
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
-    created_at: datetime | None = Field(
+    created_at: datetime | None = Field(  # type: ignore[call-overload]  # SQLModel omits type instances.
         default_factory=get_datetime_utc,
         sa_type=DateTime(timezone=True),
     )
@@ -1407,7 +1418,7 @@ class NomadUploadLogBase(SQLModel):
     processing_failed: int | None = None
     archive_stash_path: str | None = Field(default=None, max_length=1024)
     archive_size: int | None = None
-    archive_expires_at: datetime | None = Field(
+    archive_expires_at: datetime | None = Field(  # type: ignore[call-overload]  # SQLModel omits type instances.
         default=None, sa_type=DateTime(timezone=True)
     )
 
@@ -1418,11 +1429,11 @@ class NomadUploadLog(NomadUploadLogBase, table=True):
     # Full NOMAD errors/warnings arrays (maximum diagnostic info).
     errors: list[Any] | None = _jsonb_field()
     warnings: list[Any] | None = _jsonb_field()
-    created_at: datetime | None = Field(
+    created_at: datetime | None = Field(  # type: ignore[call-overload]  # SQLModel omits type instances.
         default_factory=get_datetime_utc,
         sa_type=DateTime(timezone=True),
     )
-    updated_at: datetime | None = Field(
+    updated_at: datetime | None = Field(  # type: ignore[call-overload]  # SQLModel omits type instances.
         default_factory=get_datetime_utc,
         sa_type=DateTime(timezone=True),
     )
@@ -1487,7 +1498,7 @@ class TrashEntry(TrashEntryBase, table=True):
     owner_id: uuid.UUID = Field(
         foreign_key="user.id", nullable=False, ondelete="CASCADE", index=True
     )
-    deleted_at: datetime = Field(
+    deleted_at: datetime = Field(  # type: ignore[call-overload]  # SQLModel omits type instances.
         default_factory=get_datetime_utc,
         sa_type=DateTime(timezone=True),
         index=True,
@@ -1617,7 +1628,7 @@ class AnalysisCreate(ClientIdCreate, AnalysisBase):
 
 
 class AnalysisUpdate(AnalysisBase):
-    name: str | None = Field(default=None, min_length=1, max_length=255)
+    name: str | None = Field(default=None, min_length=1, max_length=255)  # type: ignore[assignment]  # Partial update permits None.
 
 
 class Analysis(AnalysisBase, table=True):
@@ -1627,7 +1638,7 @@ class Analysis(AnalysisBase, table=True):
         foreign_key="user.id", nullable=False, ondelete="CASCADE"
     )
     owner: User | None = Relationship(back_populates="analyses")
-    created_at: datetime | None = Field(
+    created_at: datetime | None = Field(  # type: ignore[call-overload]  # SQLModel omits type instances.
         default_factory=get_datetime_utc, sa_type=DateTime(timezone=True)
     )
     frontend_data: dict[str, Any] | None = _jsonb_field()
@@ -1661,14 +1672,14 @@ class UserState(SQLModel, table=True):
         default_factory=dict,
         sa_column=Column(JSONB, nullable=False, server_default="{}"),
     )
-    updated_at: datetime | None = Field(
+    updated_at: datetime | None = Field(  # type: ignore[call-overload]  # SQLModel omits type instances.
         default_factory=get_datetime_utc,
         sa_type=DateTime(timezone=True),
     )
 
 
 class UiPrefsUpdate(SQLModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = {"extra": "forbid"}
 
     ui_prefs: dict[str, Any]
 

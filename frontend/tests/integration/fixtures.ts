@@ -13,8 +13,6 @@
 
 import { test as base, expect } from "@playwright/test"
 
-import { login } from "./utils/api"
-
 const TEST_TOKEN_KEY = "__plains_test_token"
 
 type Fixtures = {
@@ -25,10 +23,11 @@ type Fixtures = {
 export const test = base.extend<Fixtures>({
   // biome-ignore lint/correctness/noEmptyPattern: Playwright detects fixture deps from the destructured param; this fixture has none.
   authToken: async ({}, use) => {
-    const token = await login(
-      process.env.INTEGRATION_TEST_EMAIL as string,
-      process.env.INTEGRATION_TEST_PASSWORD as string,
-    )
+    const token = process.env.INTEGRATION_TEST_TOKEN
+    if (!token)
+      throw new Error(
+        "Missing integration JWT: run with PLAYWRIGHT_INTEGRATION=true so global setup creates the isolated session",
+      )
     await use(token)
   },
 

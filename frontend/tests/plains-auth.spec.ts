@@ -8,6 +8,12 @@
  * - Auth errors (401 from backend) redirect to login.
  */
 import { expect, test } from "@playwright/test"
+import {
+  assertGuiLoaded,
+  assertMockApiClean,
+  mockApi,
+  seedMockAuth,
+} from "./utils/mockApi"
 
 // These tests run WITHOUT the global auth storage state — they test the
 // unauthenticated experience.
@@ -93,98 +99,41 @@ test.describe("Login page", () => {
 })
 
 test.describe("Authenticated access", () => {
-  async function setupAuth(page: import("@playwright/test").Page) {
-    await page.route("**/api/v1/users/me", (route) =>
-      route.fulfill({
-        status: 200,
-        json: {
-          id: "00000000-0000-0000-0000-000000000001",
-          email: "test@plains.dev",
-          is_active: true,
-          is_superuser: false,
-          full_name: "Test User",
-        },
-      }),
-    )
-    await page.route("**/api/v1/state/bulk", (route) =>
-      route.fulfill({
-        status: 200,
-        json: {
-          materials: [],
-          solutions: [],
-          experiments: [],
-          results: [],
-          planes: [],
-        },
-      }),
-    )
-    await page.route("**/api/v1/state/", (route) =>
-      route.fulfill({
-        status: 200,
-        json: {
-          data: {
-            materials: [],
-            solutions: [],
-            experiments: [],
-            results: [],
-            planes: [],
-            processes: [],
-          },
-        },
-      }),
-    )
-    await page.route("**/api/v1/**", (route) =>
-      route.fulfill({ status: 200, json: {} }),
-    )
-  }
+  test.afterEach(async ({ page }) => assertMockApiClean(page))
 
   test("authenticated user can reach home route", async ({ page }) => {
-    await setupAuth(page)
-    await page.goto("/login", { waitUntil: "domcontentloaded" })
-    await page.waitForFunction(() => "__plains_setKeycloak" in window, {
-      timeout: 10_000,
-    })
-    await page.evaluate(() => {
-      ;(window as any).__plains_setKeycloak({
-        authenticated: true,
-        token: "mock-token",
-        updateToken: () => Promise.resolve(true),
-        onTokenExpired: undefined,
-        logout: () => {},
-      })
-    })
+    await mockApi(page)
+    await seedMockAuth(page)
     await page.goto("/", { waitUntil: "domcontentloaded" })
-    // Should NOT be redirected to /login
-    expect(page.url()).not.toMatch(/\/login/)
+    await assertGuiLoaded(page)
+    await expect(page).not.toHaveURL(/\/login/)
+    await page.reload()
+    await assertGuiLoaded(page)
+    await expect(page).not.toHaveURL(/\/login/)
   })
 
   test("backend 401 response triggers redirect to login", async ({ page }) => {
-    // Simulate a token that the backend rejects
-    await page.route("**/api/v1/users/me", (route) =>
-      route.fulfill({ status: 401, json: { detail: "Not authenticated" } }),
-    )
-    await page.route("**/api/v1/**", (route) =>
-      route.fulfill({ status: 401, json: { detail: "Not authenticated" } }),
-    )
-
-    await page.goto("/login", { waitUntil: "domcontentloaded" })
-    await page.waitForFunction(() => "__plains_setKeycloak" in window, {
-      timeout: 10_000,
-    })
-    await page.evaluate(() => {
-      ;(window as any).__plains_setKeycloak({
-        authenticated: true,
-        token: "expired-token",
-        updateToken: () => Promise.resolve(true),
-        onTokenExpired: undefined,
-        logout: () => {},
+    await mockApi(page)
+    await seedMockAuth(page)
+    let rejected = 0
+    await page.route("**/api/v1/users/me", (route) => {
+      expect(route.request().headers().authorization).toBe(
+        "Bearer mock-test-token",
+      )
+      rejected++
+      return route.fulfill({
+        status: 401,
+        json: { detail: "Not authenticated" },
       })
     })
-    // Navigate to a protected route — the ensureAuthenticated guard calls
-    // readUserMe() which returns 401, so we should land on /login. (Must be a
-    // route that still exists: /materials no longer does, and a 404 page never
-    // runs the guard.)
     await page.goto("/processes")
     await expect(page).toHaveURL(/\/login/, { timeout: 8000 })
+    expect(
+      rejected,
+      "the authenticated guard must actually receive a 401",
+    ).toBeGreaterThan(0)
+    await expect(
+      page.getByRole("button", { name: /login with nomad/i }),
+    ).toBeVisible()
   })
 })

@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
 
-set -e
-set -x
+set -euo pipefail
 
-mypy app
-ty check app
-ruff check app
-ruff format app --check
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+uv run --frozen mypy app
+uv run --frozen ruff check app
+uv run --frozen ruff format app --check

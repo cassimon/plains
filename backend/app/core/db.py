@@ -1,3 +1,4 @@
+from sqlalchemy.engine import Connection
 from sqlmodel import Session, create_engine, select
 
 from app import crud
@@ -7,7 +8,7 @@ from app.models import User, UserCreate
 engine = create_engine(str(settings.SQLALCHEMY_DATABASE_URI))
 
 
-def backfill_device_group_ids(conn) -> tuple[int, int, int]:
+def backfill_device_group_ids(conn: Connection) -> tuple[int, int, int]:
     """One-time migration: backfill MeasurementFile.device_group_id from the
     legacy name-based association (``device_name == devicegroup.name``).
 
@@ -105,6 +106,21 @@ def init_db(session: Session) -> None:
                 "ADD COLUMN IF NOT EXISTS step_ref VARCHAR(64)"
             )
         )
+        # Materializer-owned composition metadata (Alembic 8598f5855f51 is
+        # not run at startup). Add each nullable column independently so legacy
+        # and partially upgraded tables work; unknown historical values stay NULL.
+        conn.execute(
+            text(
+                "ALTER TABLE solutioncomponent "
+                "ADD COLUMN IF NOT EXISTS role VARCHAR(20)"
+            )
+        )
+        conn.execute(
+            text(
+                "ALTER TABLE solutioncomponent "
+                "ADD COLUMN IF NOT EXISTS amount_relative DOUBLE PRECISION"
+            )
+        )
         # Trash batch-tracking columns added after trash_entry shipped
         # (create_all never alters existing tables). These let the Trash page
         # show one row per deletion and re-place restored items.
@@ -122,9 +138,7 @@ def init_db(session: Session) -> None:
             )
         )
         conn.execute(
-            text(
-                "ALTER TABLE trash_entry ADD COLUMN IF NOT EXISTS root_entity_id UUID"
-            )
+            text("ALTER TABLE trash_entry ADD COLUMN IF NOT EXISTS root_entity_id UUID")
         )
         # MeasurementFile → DeviceGroup persistent membership (RESULTS-INTEGRITY-01).
         # Added after create_all shipped, so create_all() never adds it. The
@@ -209,9 +223,7 @@ def init_db(session: Session) -> None:
                 )
             )
         conn.execute(
-            text(
-                "ALTER TABLE measurementfile ADD COLUMN IF NOT EXISTS curve JSONB"
-            )
+            text("ALTER TABLE measurementfile ADD COLUMN IF NOT EXISTS curve JSONB")
         )
         conn.execute(
             text(

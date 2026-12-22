@@ -100,8 +100,9 @@ export function soluteVolumeMl(s: ProcessSolute): number | null {
   if (!amt) return null
   if (s.unit === "ml") return amt
   if (s.unit === "mg" && s.density) return amt / (s.density * 1000)
+  // mol × g/mol ÷ g/mL = mL; only the mg branch needs a factor of 1000.
   if (s.unit === "mol" && s.molarMass && s.density)
-    return (amt * s.molarMass) / (s.density * 1000)
+    return (amt * s.molarMass) / s.density
   return null
 }
 

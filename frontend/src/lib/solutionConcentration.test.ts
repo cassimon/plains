@@ -4,7 +4,14 @@ import type {
   ProcessSolutionRecipe,
   ProcessSolvent,
 } from "../store/AppContext"
-import { concentrationSummary } from "./solutionConcentration"
+import {
+  concentrationSummary,
+  resolveSolution,
+  scaleRecipe,
+  soluteMassG,
+  soluteMoles,
+  soluteVolumeMl,
+} from "./solutionConcentration"
 
 const solvent = (
   p: Partial<ProcessSolvent> & { name: string },
@@ -70,6 +77,198 @@ const totalPbX2SolventMolarity = (
   s.totalPbX2?.molPerMlSolvent === null || s.totalPbX2 == null
     ? null
     : s.totalPbX2.molPerMlSolvent * 1000
+
+describe("solute volume units (WO-FIX-01)", () => {
+  test("1 mol at 100 g/mol and 1 g/mL occupies 100 mL", () => {
+    expect(
+      soluteVolumeMl(
+        solute({
+          name: "X",
+          amount: "1",
+          unit: "mol",
+          molarMass: 100,
+          density: 1,
+        }),
+      ),
+    ).toBe(100)
+  })
+
+  // Independent reference: 100 mg = 0.1 g = 1 mmol of X (100 g/mol).
+  // At 2 g/mL this occupies 0.05 mL. All three supported input units
+  // describe that same quantity, without calling a helper to derive expectations.
+  const equivalentAmounts = [
+    { unit: "mg", amount: "100" },
+    { unit: "mol", amount: "0.001" },
+    { unit: "ml", amount: "0.05" },
+  ] as const
+
+  test.each(
+    equivalentAmounts,
+  )("$amount $unit has the same volume, moles and mass", ({ unit, amount }) => {
+    const s = solute({ name: "X", unit, amount, molarMass: 100, density: 2 })
+    expect(soluteVolumeMl(s)).toBeCloseTo(0.05, 12)
+    expect(soluteMoles(s)).toBeCloseTo(0.001, 12)
+    expect(soluteMassG(s)).toBeCloseTo(0.1, 12)
+  })
+
+  test.each([
+    "",
+    " ",
+    "0",
+    "0.0",
+    "not-a-number",
+    "NaN",
+  ])("an empty, zero or unparseable amount (%j) still has unknown volume", (amount) => {
+    for (const unit of ["mg", "mol", "ml"] as const) {
+      expect(
+        soluteVolumeMl(
+          solute({ name: "X", amount, unit, molarMass: 100, density: 2 }),
+        ),
+      ).toBeNull()
+    }
+  })
+
+  test.each([
+    { molarMass: undefined, density: 2 },
+    { molarMass: 0, density: 2 },
+    { molarMass: 100, density: undefined },
+    { molarMass: 100, density: 0 },
+  ])("mol volume still needs nonzero molar mass and density: %j", (properties) => {
+    expect(
+      soluteVolumeMl(
+        solute({ name: "X", amount: "0.001", unit: "mol", ...properties }),
+      ),
+    ).toBeNull()
+  })
+
+  test("mass-based volume needs density but no molar mass", () => {
+    expect(
+      soluteVolumeMl(
+        solute({ name: "X", amount: "100", unit: "mg", density: 2 }),
+      ),
+    ).toBeCloseTo(0.05, 12)
+    expect(
+      soluteVolumeMl(solute({ name: "X", amount: "100", unit: "mg" })),
+    ).toBeNull()
+  })
+
+  test("an explicit mL volume needs neither mass nor density", () => {
+    expect(
+      soluteVolumeMl(solute({ name: "X", amount: "0.05", unit: "ml" })),
+    ).toBe(0.05)
+  })
+
+  test("small positive mol quantities are not rounded away", () => {
+    const volume = soluteVolumeMl(
+      solute({
+        name: "X",
+        amount: "1e-12",
+        unit: "mol",
+        molarMass: 100,
+        density: 2,
+      }),
+    )
+    expect(volume).not.toBeNull()
+    expect(volume!).toBeGreaterThan(0)
+    expect(volume!).toBeCloseTo(5e-11, 20)
+  })
+
+  test.each(
+    equivalentAmounts,
+  )("$unit propagates into the same total volume and concentrations", ({
+    unit,
+    amount,
+  }) => {
+    // 0.05 mL solute + 0.95 mL solvent = 1 mL solution (existing
+    // additive-volume model). 1 mmol / 1 mL = 1 M; solvent basis = 20/19 M.
+    // Masses: 0.1 g solute + 0.95 g solvent = 1.05 g; solute = 200/21 %w/w.
+    const r = recipe({
+      id: "units",
+      totalSolventVolumeMl: "0.95",
+      solvents: [solvent({ name: "S", density: 1 })],
+      solutes: [
+        solute({ name: "X", amount, unit, molarMass: 100, density: 2 }),
+      ],
+    })
+    const original = structuredClone(r)
+    const resolved = resolveSolution(r, new Map([[r.id, r]]))
+    expect(resolved.totalVolMl).toBeCloseTo(1, 12)
+    expect(resolved.solventVolMl).toBeCloseTo(0.95, 12)
+    expect(resolved.massG!).toBeCloseTo(1.05, 12)
+    expect(resolved.volumeIncomplete).toBe(false)
+    const summary = concentrationSummary(r, [r])
+    expect(molarity(summary, "X")!).toBeCloseTo(1, 12)
+    expect(solventMolarity(summary, "X")!).toBeCloseTo(20 / 19, 12)
+    expect(summary.entries[0].wPercent!).toBeCloseTo(200 / 21, 12)
+    expect(totalMolarity(summary)!).toBeCloseTo(1, 12)
+    expect(summary.incomplete).toBe(false)
+    expect(r).toEqual(original)
+  })
+
+  test("a stock aliquot uses its complete volume to propagate solute and solvent", () => {
+    const stock = recipe({
+      id: "stock-mol",
+      totalSolventVolumeMl: "0.95",
+      solvents: [solvent({ name: "S", density: 1 })],
+      solutes: [
+        solute({
+          name: "X",
+          amount: "0.001",
+          unit: "mol",
+          molarMass: 100,
+          density: 2,
+        }),
+      ],
+    })
+    const mix = recipe({
+      id: "mix-mol",
+      totalSolventVolumeMl: "0.5",
+      solvents: [solvent({ name: "S", density: 1 })],
+      addedSolutions: [{ recipeId: stock.id, volumeMl: "0.5" }],
+    })
+    // Half of the 1 mL stock carries 0.5 mmol, 0.05 g X and 0.475 mL solvent.
+    // Adding 0.5 mL solvent gives 1 mL mixture, 0.975 mL solvent, 1.025 g mass:
+    // 0.5 M total, 20/39 M solvent basis, 200/41 %w/w.
+    const all = [stock, mix]
+    const resolved = resolveSolution(mix, new Map(all.map((r) => [r.id, r])))
+    expect(resolved.totalVolMl).toBeCloseTo(1, 12)
+    expect(resolved.solventVolMl).toBeCloseTo(0.975, 12)
+    expect(resolved.massG!).toBeCloseTo(1.025, 12)
+    expect(resolved.components.get("X")?.mol).toBeCloseTo(0.0005, 12)
+    expect(resolved.components.get("X")?.massG).toBeCloseTo(0.05, 12)
+    const summary = concentrationSummary(mix, all)
+    expect(molarity(summary, "X")!).toBeCloseTo(0.5, 12)
+    expect(solventMolarity(summary, "X")!).toBeCloseTo(20 / 39, 12)
+    expect(summary.entries[0].wPercent!).toBeCloseTo(200 / 41, 12)
+  })
+
+  test("rescaling a mol recipe preserves both concentration bases and mass fraction", () => {
+    const r = recipe({
+      id: "scale-mol",
+      totalSolventVolumeMl: "0.95",
+      solvents: [solvent({ name: "S", density: 1 })],
+      solutes: [
+        solute({
+          name: "X",
+          amount: "0.001",
+          unit: "mol",
+          molarMass: 100,
+          density: 2,
+        }),
+      ],
+    })
+    const scaled = scaleRecipe(r, 2)
+    expect(scaled.solutes[0].amount).toBe("0.002")
+    expect(scaled.solutes[0].unit).toBe("mol")
+    expect(
+      resolveSolution(scaled, new Map([[scaled.id, scaled]])).totalVolMl,
+    ).toBeCloseTo(2, 12)
+    const summary = concentrationSummary(scaled, [scaled])
+    expect(molarity(summary, "X")!).toBeCloseTo(1, 12)
+    expect(solventMolarity(summary, "X")!).toBeCloseTo(20 / 19, 12)
+    expect(summary.entries[0].wPercent!).toBeCloseTo(200 / 21, 12)
+  })
+})
 
 describe("single solute", () => {
   // 461 mg PbI2 (M = 461 g/mol) = 1 mmol, in 1 mL DMF. PbI2 density 6.16 g/mL

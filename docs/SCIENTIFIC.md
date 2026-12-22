@@ -30,6 +30,53 @@ The experiment's `date`/`end_date` are **derived**, not edited directly: they ar
 step's start and the end-of-experiment cell in the Processing table
 (`lib/processingTimes.ts` → `computeProcessingTimeRange`). The Summary tab shows them read-only.
 
+## Solution recipe quantities and concentrations
+
+Recipe solutes use `amount` plus an explicit unit: `mg`, `ml` (mL), or `mol`.
+Molar mass is in **g/mol**, density in **g/mL**. The editor and API mapping retain
+these input units; there is no implicit mmol input or density rescaling.
+
+`frontend/src/lib/solutionConcentration.ts` converts the solute's contribution to mL:
+
+- `mg`: mass / (1000 × density), converting mg to g first.
+- `mol`: amount × molar mass / density, since mol × g/mol ÷ g/mL = mL.
+- `ml`: the entered volume directly.
+
+The mol branch was corrected in WO-FIX-01: an additional division by 1000 had
+underestimated its volume by a factor of 1000. For example, 1 mol at 100 g/mol
+and 1 g/mL occupies 100 mL, not 0.1 mL. No other unit conversion was changed.
+
+The existing model estimates the prepared volume by adding solvent, solute and
+stock volumes; this correction introduces no new model of mixing. A stock
+aliquot contributes the fraction `volume taken / prepared stock volume` of its
+components, mass and solvent. Consequently the corrected stock volume can also
+change the calculated composition of recipes using that stock.
+
+`concentrationSummary` calculates mol/mL separately on the solvent-volume and
+estimated total-volume bases; the UI multiplies by 1000 to display mol/L (M).
+Mass fractions are displayed as %w/w. A directly prepared recipe's solvent-basis
+concentration and mass fraction do not depend on its own solute volume; recipes
+containing stock aliquots can change on either basis. Missing solute-volume
+properties keep the total-volume concentration unknown, as before.
+
+These volumes and concentration summaries are calculated dynamically, not written
+back to recipe quantities by the calculation. Existing recipes expressed in mol
+may therefore display different derived values after the correction, while their
+stored amounts, units, molar masses, densities and stock aliquot volumes remain
+unchanged. PDF canonical payloads store those recipe inputs; their serialized
+shape is unchanged. The PDF exporter uses its separate solvent-basis concentration
+calculation, and does not call `soluteVolumeMl`. Existing PDF/export files are not
+rewritten, nor are previously prepared inventory records recalculated by this fix.
+
+### Existing input-validation limit (outside WO-FIX-01)
+
+The low-level converter returns `null` for empty, zero or unparseable amounts
+and for missing/zero properties required by the chosen unit. Its existing checks
+do not reject every physically invalid numeric input: negative amounts and
+infinity can still propagate. These are existing validation gaps, not supported
+physical quantities. They are unchanged in WO-FIX-01 and require a separate
+decision and regression scope.
+
 ## Imported-experiment workflow
 
 1. Drop individual files, a directory, or a ZIP archive onto the Organization canvas or the

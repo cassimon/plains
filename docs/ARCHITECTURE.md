@@ -80,6 +80,35 @@ after the first release. `backend/app/alembic/` holds a migration history that i
 automatically and is already divergent from the models — do not run `alembic upgrade head`
 against a deployment without reconciling it with `init_db` first.
 
+The Compose startup path is `prestart` → `scripts/prestart.sh` (database readiness
+check, then `app/initial_data.py`) → `initial_data.init()` → `init_db()`. The
+backend service depends on successful completion of `prestart`. A fresh database
+gets the current tables from `create_all`; existing tables receive only the
+explicit startup DDL. Running Uvicorn directly, or restarting only an existing
+backend process, does not itself execute this schema update path.
+
+For `solutioncomponent`, WO-FIX-02 adds the two materializer-owned columns
+independently with `ADD COLUMN IF NOT EXISTS`, matching the model and historical
+Alembic revision `8598f5855f51`:
+
+| Column | PostgreSQL type | Nullable | SQL default / extra constraints |
+|---|---|---|---|
+| `role` | `VARCHAR(20)` | yes | none |
+| `amount_relative` | `DOUBLE PRECISION` | yes | none |
+
+`role` identifies solvent, solute, stock or commercial components;
+`amount_relative` preserves recipe ratios alongside absolute batch quantities.
+They are not GUI-writable fields. Existing rows get `NULL` for missing metadata;
+startup does not infer a role or ratio. A present column and its values are left
+untouched, including on partial upgrades and repeated initialization. No new
+indexes, foreign keys, defaults or backfills are introduced for these columns.
+
+This is a targeted compatibility fix, not a general schema reconciler. It does
+not repair an already-present column with an incompatible type, nullability or
+default, nor guarantee that an arbitrary old deployment matches all other model
+fields. See [OPERATIONS.md](OPERATIONS.md#database-upgrade-preflight-wo-fix-02)
+for the read-only preflight and additional historical gaps still outside scope.
+
 ## Data model
 
 All entities use UUID primary keys and cascade deletes. Every entity has `Base`, `Create`,

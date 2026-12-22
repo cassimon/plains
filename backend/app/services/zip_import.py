@@ -75,7 +75,11 @@ def parse_device_identifier(device: str) -> dict[str, str]:
         return {"substrate": "", "cell": "", "pixel": ""}
     m = _HYPHEN_CELL_PIXEL.match(s)
     if m:
-        return {"substrate": m.group(1), "cell": m.group(2), "pixel": m.group(3).upper()}
+        return {
+            "substrate": m.group(1),
+            "cell": m.group(2),
+            "pixel": m.group(3).upper(),
+        }
     m = _UNDERSCORE_CELL_PIXEL.match(s)
     if m:
         return {"substrate": m.group(1), "cell": m.group(2), "pixel": m.group(3)}
@@ -294,7 +298,9 @@ def measurements_from_jv_file(content: bytes, filename: str) -> list[dict[str, A
                 "rsh": row["rsh"],
                 "ff": row["ff"],
                 "eff": row["eff"],
-                "curve": parsed["curve_fw"] if direction == "FW" else parsed["curve_rv"],
+                "curve": parsed["curve_fw"]
+                if direction == "FW"
+                else parsed["curve_rv"],
                 "source": filename,
                 "batch": "",
                 "user": parsed["user"],
@@ -395,7 +401,9 @@ def extract_importable_measurements(
                     "rsh": row["rsh"],
                     "ff": row["ff"],
                     "eff": row["eff"],
-                    "curve": parsed["curve_fw"] if direction == "FW" else parsed["curve_rv"],
+                    "curve": parsed["curve_fw"]
+                    if direction == "FW"
+                    else parsed["curve_rv"],
                     "source": entry["name"],
                     "batch": batch,
                     "user": parsed["user"],
@@ -413,12 +421,17 @@ def extract_importable_measurements(
         batch = _batch_for_path(entry["name"], batches)
         text = _read_text_entry(data, entry["name"], limits)
         if text is None:
-            skipped.append({"file": entry["name"], "reason": "Summary too large to import."})
+            skipped.append(
+                {"file": entry["name"], "reason": "Summary too large to import."}
+            )
             continue
         rows = parse_jv_summary(text)
         if not rows:
             skipped.append(
-                {"file": entry["name"], "reason": "Recognized as JV Summary but no rows parsed."}
+                {
+                    "file": entry["name"],
+                    "reason": "Recognized as JV Summary but no rows parsed.",
+                }
             )
             continue
         for row in rows:
@@ -427,7 +440,9 @@ def extract_importable_measurements(
             if key in jv_covered:
                 continue  # already imported from the original JV file
             if key in summary_covered:
-                skipped.append({"file": name, "reason": "Duplicate row in the same summary file."})
+                skipped.append(
+                    {"file": name, "reason": "Duplicate row in the same summary file."}
+                )
                 continue
             summary_covered.add(key)
             measurements.append(

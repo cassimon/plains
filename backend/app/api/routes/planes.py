@@ -85,14 +85,14 @@ def read_planes(
             PlaneShare.user_id == current_user.id,
         )
         count = session.exec(
-            select(func.count(Plane.id.distinct()))
+            select(func.count(col(Plane.id).distinct()))
             .select_from(Plane)
-            .outerjoin(PlaneShare, Plane.id == PlaneShare.plane_id)
+            .outerjoin(PlaneShare, col(Plane.id) == col(PlaneShare.plane_id))
             .where(cond)
         ).one()
         statement = (
             select(Plane)
-            .outerjoin(PlaneShare, Plane.id == PlaneShare.plane_id)
+            .outerjoin(PlaneShare, col(Plane.id) == col(PlaneShare.plane_id))
             .where(cond)
             .order_by(col(Plane.position), col(Plane.created_at).desc())
             .offset(skip)

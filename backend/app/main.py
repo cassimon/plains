@@ -1,5 +1,5 @@
 import logging
-from collections.abc import Callable
+from typing import cast
 
 import sentry_sdk
 from fastapi import FastAPI, Request, Response
@@ -8,8 +8,9 @@ from fastapi.routing import APIRoute
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from sqlalchemy.exc import IntegrityError
-from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.middleware.cors import CORSMiddleware
+from starlette.types import ExceptionHandler
 
 from app.api.main import api_router
 from app.core.config import settings
@@ -32,7 +33,11 @@ app = FastAPI(
     root_path=settings.ROOT_PATH,
 )
 app.state.limiter = limiter
-app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+# Starlette dispatches by the registered exception class; its handler type
+# cannot express the more specific exception argument used by these handlers.
+app.add_exception_handler(
+    RateLimitExceeded, cast(ExceptionHandler, _rate_limit_exceeded_handler)
+)
 
 
 async def integrity_error_handler(request: Request, exc: IntegrityError) -> Response:
@@ -48,7 +53,9 @@ async def integrity_error_handler(request: Request, exc: IntegrityError) -> Resp
     )
 
 
-app.add_exception_handler(IntegrityError, integrity_error_handler)
+app.add_exception_handler(
+    IntegrityError, cast(ExceptionHandler, integrity_error_handler)
+)
 
 # Set all CORS enabled origins
 if settings.all_cors_origins:
@@ -64,7 +71,9 @@ if settings.all_cors_origins:
 class SecurityHeadersMiddleware(BaseHTTPMiddleware):
     """Add security headers to every API response."""
 
-    async def dispatch(self, request: Request, call_next: Callable) -> Response:
+    async def dispatch(
+        self, request: Request, call_next: RequestResponseEndpoint
+    ) -> Response:
         response = await call_next(request)
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
